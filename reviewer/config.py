@@ -109,34 +109,25 @@ def venv_python() -> Path | None:
     return None
 
 
-def weights_dir() -> Path | None:
-    """SpireAdvisor 的模型权重目录（含 .pt）。"""
-    home = Path.home()
-    candidates: list[Path] = []
-    if sys.platform == "darwin":
-        candidates.append(home / "Library" / "Application Support" / "SpireAdvisor" / "models")
-        candidates.append(home / ".spireadvisor" / "models")
-    elif sys.platform == "win32":
-        local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
-        candidates.append(local / "SpireAdvisor" / "models")
-    else:
-        candidates.append(home / ".spireadvisor" / "models")
+def weights_dir() -> Path:
+    """模型权重目录（STS2_MODELS_DIR 优先，否则按平台默认）。可能是空目录。"""
     env = os.environ.get("STS2_MODELS_DIR")
     if env:
-        candidates.insert(0, Path(env))
-    # 优先返回含 .pt 的目录
-    for c in candidates:
-        if c.is_dir() and any(c.glob("*.pt")):
-            return c
-    for c in candidates:
-        if c.is_dir():
-            return c
-    return None
+        return Path(env)
+    home = Path.home()
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "SpireAdvisor" / "models"
+    if sys.platform == "win32":
+        local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+        return local / "SpireAdvisor" / "models"
+    return home / ".spireadvisor" / "models"
 
 
 def find_weights() -> list[Path]:
     d = weights_dir()
-    return sorted(d.glob("*.pt")) if d else []
+    if not d.is_dir():
+        return []
+    return sorted(d.glob("*.pt"))
 
 
 def vocab_dir() -> Path:

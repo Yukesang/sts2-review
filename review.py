@@ -22,6 +22,7 @@ from pathlib import Path
 
 from reviewer import config
 from reviewer import pipeline, postprocess, meta, report
+from reviewer.weights import download_missing
 
 
 def _port_open(host: str, port: int) -> bool:
@@ -45,11 +46,14 @@ def start_server(port: int) -> subprocess.Popen | None:
         )
     weights = config.find_weights()
     if not weights:
-        raise SystemExit(
-            "[错误] 未找到模型权重 .pt。\n"
-            "       请从 https://github.com/YuuLuo/spirenet/releases 下载对应角色权重，\n"
-            "       放入 SpireAdvisor 的模型目录（macOS: ~/Library/Application Support/SpireAdvisor/models）。"
-        )
+        print("[权重] 未找到模型权重，自动下载...")
+        download_missing()
+        weights = config.find_weights()
+        if not weights:
+            raise SystemExit(
+                "[错误] 权重下载失败。请手动从 https://github.com/YuuLuo/spirenet/releases "
+                "下载 .pt 放入 SpireAdvisor 模型目录后重试。"
+            )
     cmd = [
         str(py), "-B", str(config.SERVER_DIR / "advisor_server.py"),
         "--vocab-dir", str(config.vocab_dir()),

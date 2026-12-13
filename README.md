@@ -11,11 +11,11 @@
 
 ## 安装（一次）
 
-1. 安装《杀戮尖塔2》和 [SpireAdvisor](https://github.com/YuuLuo/spire-advisor)（它会自动搭好 Python + torch + 模型目录）。
-2. 从 [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases) 下载至少一个角色权重 `.pt`，放入 SpireAdvisor 的模型目录：
-   - macOS：`~/Library/Application Support/SpireAdvisor/models/`
-   - Windows：`%LOCALAPPDATA%\SpireAdvisor\models\`
-3. 双击 `install.command`（macOS）/ `install.bat`（Windows）检查依赖是否就绪。
+1. 安装《杀戮尖塔2》和 [SpireAdvisor](https://github.com/YuuLuo/spire-advisor)（它会自动搭好 Python + torch）。
+2. 双击 `install.command`（macOS）/ `install.bat`（Windows）—— **自动下载缺失的模型权重**（从 [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases)，6 个约 496MB，缺几个下几个）。
+
+> 也可直接双击 `review.command`，首次运行发现缺权重时会自动下载。
+> 若网络访问 GitHub 需代理，会复用 git 的 `http.proxy` 配置（或 `https_proxy` 环境变量）。
 
 ## 使用（每次）
 

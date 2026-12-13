@@ -1,29 +1,26 @@
 @echo off
-rem 首次安装检查（Windows）
+rem 首次安装：确认 SpireAdvisor venv 并自动下载模型权重
 setlocal
+set "ROOT=%~dp0.."
+cd /d "%ROOT%"
 
-echo == sts2-review 依赖检查 ==
-
-if exist "%USERPROFILE%\.spireadvisor\venv\Scripts\python.exe" (
-  echo   [OK] SpireAdvisor venv: %%USERPROFILE%%\.spireadvisor\venv
-) else (
+set "PY=%USERPROFILE%\.spireadvisor\venv\Scripts\python.exe"
+if not exist "%PY%" (
   echo   [缺失] 未找到 SpireAdvisor venv。
   echo          请先安装 SpireAdvisor：https://github.com/YuuLuo/spire-advisor
   pause
   exit /b 1
 )
+echo   [OK] SpireAdvisor venv
 
-set "MODELS=%LOCALAPPDATA%\SpireAdvisor\models"
-if defined STS2_MODELS_DIR set "MODELS=%STS2_MODELS_DIR%"
-if exist "%MODELS%\*.pt" (
-  echo   [OK] 模型权重目录: %MODELS%
-) else (
-  echo   [缺失] 未找到模型权重 .pt（%MODELS%）。
-  echo          请从 https://github.com/YuuLuo/spirenet/releases 下载对应角色权重放入该目录。
+echo   [..] 检查/下载模型权重...
+"%PY%" -m reviewer.weights
+if errorlevel 1 (
+  echo   [缺失] 权重下载失败。请手动从 https://github.com/YuuLuo/spirenet/releases 下载。
   pause
   exit /b 1
 )
 
 echo.
-echo 依赖就绪。以后每次双击 scripts\review.bat 即可更新复盘。
+echo 依赖就绪。以后双击 review.bat 即可更新复盘（新角色权重也会自动补齐）。
 pause
