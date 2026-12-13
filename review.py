@@ -86,17 +86,21 @@ def main() -> int:
     port = args.port or config.SERVER_PORT
 
     if not args.skip_infer:
-        proc = start_server(port)
-        try:
-            pipeline.run(limit=args.limit, force=args.force, port=port)
-        finally:
-            if proc is not None:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                print("[服务] 已停止")
+        pending = pipeline.pending_files()
+        if not pending and not args.force:
+            print(f"[增量] 无新对局（已处理 {len(config.find_run_files())} 局），跳过推理")
+        else:
+            proc = start_server(port)
+            try:
+                pipeline.run(limit=args.limit, force=args.force, port=port)
+            finally:
+                if proc is not None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                    print("[服务] 已停止")
 
     postprocess.run()
     meta.run()

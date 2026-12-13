@@ -120,15 +120,44 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
     return "ok"
 
 
+def processed_stems(out_dir: Path | None = None) -> set[str]:
+    """已处理过的 .run 文件 stem 集合（含「无决策」的空局）。"""
+    out_dir = Path(out_dir) if out_dir else config.data_dir()
+    done: set[str] = set()
+    manifest = out_dir / ".processed.json"
+    if manifest.exists():
+        try:
+            done = set(json.loads(manifest.read_text(encoding="utf-8")))
+        except Exception:
+            done = set()
+    reviews = out_dir / "reviews"
+    if reviews.exists():
+        done |= {f.name.rsplit("-", 1)[0] for f in reviews.glob("*.jsonl")}
+    return done
+
+
+def pending_files(files: list[Path] | None = None, out_dir: Path | None = None) -> list[Path]:
+    """尚未处理（需要推理）的 .run 文件。"""
+    done = processed_stems(out_dir)
+    src = files if files is not None else config.find_run_files()
+    return [Path(f) for f in src if Path(f).stem not in done]
+
+
 def run(files: list[Path] | None = None, *, out_dir: Path | None = None, limit: int | None = None,
         force: bool = False, host: str = "127.0.0.1", port: int | None = None) -> dict:
     out_dir = Path(out_dir) if out_dir else config.data_dir()
     out_dir.mkdir(parents=True, exist_ok=True)
     reviews_dir = out_dir / "reviews"
-    if force and reviews_dir.exists():
-        for f in reviews_dir.glob("*.jsonl"):
-            f.unlink()
+    manifest = out_dir / ".processed.json"
+
+    if force:
+        if reviews_dir.exists():
+            for f in reviews_dir.glob("*.jsonl"):
+                f.unlink()
         (out_dir / "runs.jsonl").unlink(missing_ok=True)
+        manifest.unlink(missing_ok=True)
+
+    done = processed_stems(out_dir)
 
     if files is None:
         files = config.find_run_files()
@@ -140,11 +169,19 @@ def run(files: list[Path] | None = None, *, out_dir: Path | None = None, limit: 
     st = StateToTables(vocab_dir)
 
     stats = {"ok": 0, "skip": 0, "empty": 0, "fail": 0}
-    print(f"共 {len(files)} 个 .run 文件")
+    new_count = sum(1 for f in files if Path(f).stem not in done)
+    print(f"共 {len(files)} 个 .run 文件，已处理 {len(done)} 个，本次增量 {new_count} 个")
     with AdvisorClient(host, port or config.SERVER_PORT) as client:
         for f in files:
+            stem = Path(f).stem
+            if not force and stem in done:
+                stats["skip"] += 1
+                continue
             res = process_run(Path(f), st, vocab, client, out_dir, force=force)
             stats[res] = stats.get(res, 0) + 1
+            if res in ("ok", "empty"):
+                done.add(stem)
+    manifest.write_text(json.dumps(sorted(done), ensure_ascii=False), encoding="utf-8")
     print(f"完成：新增 {stats['ok']}，跳过 {stats['skip']}，无决策 {stats['empty']}，失败 {stats['fail']}。输出: {out_dir}")
     return stats
 
