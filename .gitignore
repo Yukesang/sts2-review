@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# 模型权重（来自 YuuLuo/spirenet/releases）——绝不入库
+*.pt
+*.ckpt
+*.pth
+*.safetensors
+*.onnx
+
+# 下载的压缩包
+*.zip
+*.7z
+
+# 生成产物
+data/
+review_out/
+dist/
+build/
+*.orig.bak
+
+# 说明：vocab/fair-localization-zhs.json 已随 vocab/ 入库（中文界面开箱即用），
+#       版权归 Mega Crit Games，README 已注明，仅学习研究使用。
+
+# 环境与日志
+.env
+*.log
+
+# OS
+.DS_Store
+Thumbs.db

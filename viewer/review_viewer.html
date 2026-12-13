@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>杀戮尖塔2 复盘</title>
+<style>
+  :root {
+    --bg: #14161a; --panel: #1d2026; --panel2: #24272e; --border: #333842;
+    --text: #e6e8ec; --muted: #8a919c; --accent: #4da3ff;
+    --match: #3ecf7a; --close: #e5b93c; --miss: #ff5d5d; --na: #6a7180;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+         background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:14px; padding:12px 18px;
+           background:var(--panel); border-bottom:1px solid var(--border);
+           position:sticky; top:0; z-index:10; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; font-weight:600; }
+  header .spacer { flex:1; }
+  button { background:var(--accent); color:#081018; border:0; padding:8px 14px;
+           border-radius:6px; font-size:13px; cursor:pointer; font-weight:600; }
+  button:hover { filter:brightness(1.1); }
+  button.ghost { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+  label { font-size:12px; color:var(--muted); }
+  input[type=number] { width:56px; background:var(--panel2); color:var(--text);
+           border:1px solid var(--border); border-radius:4px; padding:4px 6px; }
+  #status { font-size:12px; color:var(--muted); }
+  #runs { padding:12px 18px; display:flex; gap:10px; flex-wrap:wrap;
+          border-bottom:1px solid var(--border); background:var(--panel); }
+  #vfilter { width:100%; display:flex; align-items:center; gap:8px; font-size:12px;
+          color:var(--muted); margin-bottom:2px; }
+  #vfilter select { background:var(--panel2); color:var(--text); border:1px solid var(--border);
+          border-radius:4px; padding:4px 8px; }
+  #vfilter .vcount { margin-left:auto; }
+  #vfilter .collapseToggle { cursor:pointer; color:var(--accent); font-weight:600; margin-left:10px; }
+  #vfilter .collapseToggle:hover { text-decoration:underline; }
+  .run-card { border:1px solid var(--border); border-radius:8px; padding:10px 14px;
+           cursor:pointer; background:var(--panel2); min-width:200px; }
+  .run-card:hover { border-color:var(--accent); }
+  .run-card.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .run-card .rc-title { font-weight:600; font-size:14px; }
+  .run-card .rc-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  main { display:grid; grid-template-columns: 300px 1fr; min-height:calc(100vh - 120px); }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  #decisions { border-right:1px solid var(--border); overflow-y:auto; max-height:calc(100vh - 120px); }
+  #summary { padding:12px 16px; border-bottom:1px solid var(--border); font-size:12px; color:var(--muted);
+             display:flex; gap:12px; flex-wrap:wrap; }
+  #summary b { color:var(--text); }
+  .d-item { display:flex; align-items:center; gap:10px; padding:10px 16px; cursor:pointer;
+           border-bottom:1px solid var(--border); }
+  .d-item:hover { background:var(--panel2); }
+  .d-item.active { background:var(--panel2); box-shadow:inset 3px 0 0 var(--accent); }
+  .d-item .seq { color:var(--muted); font-size:12px; width:26px; }
+  .d-item .kind { font-size:12px; padding:2px 7px; border-radius:4px; }
+  .kind.card_reward { background:#2a3a55; color:#7db8ff; }
+  .kind.event { background:#3a2a55; color:#c79dff; }
+  .d-item .floor { color:var(--muted); font-size:12px; margin-left:auto; }
+  .badge { font-size:11px; padding:2px 7px; border-radius:10px; font-weight:600; }
+  .badge.match { background:rgba(62,207,122,.15); color:var(--match); }
+  .badge.close { background:rgba(229,185,60,.15); color:var(--close); }
+  .badge.miss { background:rgba(255,93,93,.15); color:var(--miss); }
+  .badge.na { background:rgba(106,113,128,.2); color:var(--na); }
+  #detail { padding:20px 24px; overflow-y:auto; max-height:calc(100vh - 120px); }
+  #detail h2 { font-size:15px; margin:0 0 4px; }
+  #detail .sub { font-size:12px; color:var(--muted); margin-bottom:16px; }
+  .cards { display:flex; gap:10px; flex-wrap:wrap; margin:12px 0; }
+  .cand { border:1px solid var(--border); border-radius:8px; padding:12px 14px; min-width:170px;
+          background:var(--panel2); position:relative; }
+  .cand.ai { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .cand.player { border-color:var(--match); box-shadow:0 0 0 1px var(--match); }
+  .cand .tag { position:absolute; top:-9px; left:10px; font-size:10px; padding:1px 7px;
+          border-radius:8px; background:var(--accent); color:#081018; font-weight:700; }
+  .cand.player .tag { background:var(--match); }
+  .cand .name { font-size:14px; font-weight:600; margin-top:4px; }
+  .cand .prob { font-size:20px; font-weight:700; margin-top:6px; }
+  .cand .dl { font-size:11px; color:var(--muted); margin-top:2px; }
+  .nav { display:flex; gap:10px; align-items:center; margin-top:16px; }
+  .nav button { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+  .nav .pos { font-size:12px; color:var(--muted); }
+  .ctx { margin-top:16px; }
+  .ctx h3 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin:12px 0 6px; }
+  .ctx .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { background:var(--panel2); border:1px solid var(--border); border-radius:5px;
+          padding:3px 9px; font-size:12px; }
+  .statline { display:flex; gap:18px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:8px; }
+  .statline b { color:var(--text); font-size:14px; }
+
+  #tip { display:none; position:fixed; z-index:100; width:280px; background:var(--panel2);
+         border:1px solid var(--border); border-radius:8px; padding:10px 12px;
+         font-size:12px; line-height:1.5; box-shadow:0 6px 20px rgba(0,0,0,.45); pointer-events:none; }
+  #tip .t-name { font-size:14px; font-weight:700; display:flex; align-items:center; gap:8px; }
+  #tip .t-cost { background:#3a6fa8; color:#fff; border-radius:50%; min-width:20px; height:20px;
+                 display:inline-flex; align-items:center; justify-content:center; font-size:11px; }
+  #tip .t-meta { color:var(--muted); font-size:11px; margin:4px 0 6px; }
+  #tip .t-desc { color:var(--text); white-space:pre-wrap; }
+  .empty { color:var(--muted); padding:40px; text-align:center; }
+  .verdict { font-size:14px; font-weight:600; margin:10px 0; }
+  .verdict.match { color:var(--match); } .verdict.close { color:var(--close); } .verdict.miss { color:var(--miss); } .verdict.na { color:var(--na); }
+  #drop.hint { border:2px dashed var(--border); border-radius:10px; margin:16px 18px; padding:24px; text-align:center; color:var(--muted); }
+  #drop.hint.over { border-color:var(--accent); color:var(--accent); }
+
+  /* ---- 统计看板 ---- */
+  #tabs { display:flex; gap:4px; padding:8px 18px 0; background:var(--panel); border-bottom:1px solid var(--border); }
+  #tabs .tab { background:transparent; color:var(--muted); border:0; padding:8px 16px; cursor:pointer; font-size:14px; border-bottom:2px solid transparent; }
+  #tabs .tab.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  #stats { display:none; padding:16px 18px; }
+  #charBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  #charBar .cs { cursor:pointer; padding:4px 12px; border:1px solid var(--border); border-radius:14px; font-size:12px; user-select:none; color:var(--text); }
+  #charBar .cs.off { opacity:.35; }
+  #charBar .cs .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+  #charBar .cs-all { font-weight:700; border-color:var(--accent); }
+  #charBar .ck { display:inline-block; width:13px; height:13px; border:1px solid var(--muted); border-radius:3px; margin-right:5px; vertical-align:-2px; position:relative; }
+  #charBar .ck.on { border-color:var(--accent); }
+  #charBar .ck.on::after { content:"✓"; position:absolute; top:-3px; left:1px; font-size:12px; color:var(--accent); }
+  #charBar .sp { flex:1; }
+  #charBar select { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:4px 8px; }
+  #charts { display:flex; flex-direction:column; gap:16px; }
+  .chart-box { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:14px; }
+  .chart-box h3 { font-size:13px; color:var(--muted); margin:0 0 10px; font-weight:600; }
+  #charts svg { width:100%; }
+  #charts text { fill:var(--muted); font-size:11px; }
+  #charts .grid { stroke:var(--border); stroke-width:1; }
+  #charts .axis { stroke:var(--muted); stroke-width:1; }
+  .legend { font-size:12px; color:var(--muted); margin-top:6px; display:flex; flex-wrap:wrap; gap:10px; }
+  .legend .li { display:flex; align-items:center; gap:4px; }
+  .legend .dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+
+  /* ---- 卡牌偏好 ---- */
+  #cards { display:none; padding:16px 18px; }
+  #cardBar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:14px; }
+  #cardBar .sp { flex:1; }
+  #cardBar .lbl { font-size:12px; color:var(--muted); }
+  #cardBar .cs { cursor:pointer; padding:4px 12px; border:1px solid var(--border); border-radius:14px; font-size:12px; user-select:none; color:var(--text); }
+  #cardBar .cs.off { opacity:.35; }
+  #cardBar .cs .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; }
+  #cardBar .cs-all { font-weight:700; border-color:var(--accent); }
+  #cardBar select, #cardBar input { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:4px 8px; font-size:12px; }
+  #cardBar input[type=number] { width:52px; }
+  #cardBar input[type=text] { width:140px; }
+  .cbox { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:14px; }
+  .cbox h3 { font-size:13px; margin:0 0 8px; font-weight:600; }
+  .cbox h3 .sub { color:var(--muted); font-weight:400; font-size:11px; margin-left:8px; }
+  .cbox table { width:100%; border-collapse:collapse; font-size:12px; }
+  .cbox th, .cbox td { padding:5px 8px; border-bottom:1px solid var(--border); text-align:right; white-space:nowrap; }
+  .cbox th { color:var(--muted); font-weight:600; }
+  .cbox td.name, .cbox th.name { text-align:left; }
+  .cbox tbody tr:hover td { background:var(--panel2); }
+  .cbox .num { font-variant-numeric:tabular-nums; }
+  .cbox .pos { color:var(--match); }
+  .cbox .neg { color:var(--miss); }
+  .cbox .dim { color:var(--muted); }
+  .cbox .barw { width:110px; }
+  .cbox .mb { height:4px; background:var(--panel2); border-radius:2px; overflow:hidden; margin:2px 0; }
+  .cbox .mb i { display:block; height:100%; }
+  .cbox .mb .ai { background:var(--accent); }
+  .cbox .mb .me { background:var(--match); }
+  .cbox .legend2 { font-size:11px; color:var(--muted); margin-top:8px; display:flex; flex-wrap:wrap; gap:14px; }
+  .cbox .legend2 .dot { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:0; }
+
+</style>
+</head>
+<body>
+<header>
+  <h1>杀戮尖塔2 复盘</h1>
+  <button id="pick">📂 打开数据目录</button>
+  <button id="demo" class="ghost">载入样例</button>
+  <div class="spacer"></div>
+  <label>平局阈值 logit <input id="threshold" type="number" value="1.0" step="0.5"></label>
+  <span id="status">未载入</span>
+</header>
+<nav id="tabs">
+  <button id="tab-review" class="tab active" onclick="switchTab('review')">对局复盘</button>
+  <button id="tab-stats" class="tab" onclick="switchTab('stats')">统计看板</button>
+  <button id="tab-cards" class="tab" onclick="switchTab('cards')">卡牌偏好</button>
+</nav>
+<div id="runs"></div>
+<div id="drop" class="hint">把 data 文件夹（含 runs.jsonl + reviews/）拖到这里 ← 推荐，最稳</div>
+<main id="main">
+  <aside id="decisions"><div class="empty">先选择一个对局</div></aside>
+  <section id="detail"><div class="empty">← 从左侧选择决策点查看</div></section>
+</main>
+
+<script>
+"use strict";
+let runs = [];           // {run_id, character, ascension, model, meta, decisions[]}
+let META = null;         // 卡牌/遗物/事件元数据
+let currentVars = {};     // 当前决策的事件动态变量（填 tooltip 占位符）
+let currentRunId = null;
+let currentIdx = -1;
+
+const $ = s => document.querySelector(s);
+
+// ---------- 文件读取 ----------
+async function readAllFiles(dirHandle, prefix="") {
+  const out = {};
+  for await (const [name, handle] of dirHandle.entries()) {
+    if (handle.kind === "file" && (name.endsWith(".jsonl") || name.endsWith(".json"))) out[prefix + name] = handle;
+    else if (handle.kind === "directory") Object.assign(out, await readAllFiles(handle, prefix + name + "/"));
+  }
+  return out;
+}
+async function handleText(f) {
+  if (f.getFile) { const file = await f.getFile(); return await file.text(); }
+  return await f.text();
+}
+function parseJsonl(text) {
+  return text.split("\n").filter(l => l.trim()).map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+}
+
+async function loadFromHandles(handles) {
+  const texts = {};
+  for (const [path, h] of Object.entries(handles)) texts[path] = await handleText(h);
+  buildRuns(texts);
+}
+
+// ---------- 解析 runs ----------
+function buildRuns(texts) {
+  if (texts["meta.json"]) { try { META = JSON.parse(texts["meta.json"]); } catch (e) {} }
+  const manifests = texts["runs.jsonl"] ? parseJsonl(texts["runs.jsonl"]) : [];
+  const reviewPaths = Object.keys(texts).filter(k => k.startsWith("reviews/") && k.endsWith(".jsonl"));
+  const out = [];
+  const used = new Set();
+  for (const m of manifests) {
+    const path = m.file || `reviews/${m.run_id}.jsonl`;
+    const text = texts[path];
+    if (!text) continue;
+    used.add(path);
+    const lines = parseJsonl(text);
+    const meta = lines.find(l => l.type === "run_meta");
+    const decisions = lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq);
+    out.push({ run_id: m.run_id, character: meta?.character, ascension: meta?.ascension,
+               model: meta?.model, game_version: m.game_version || meta?.game_version || null,
+               meta, decisions });
+  }
+  for (const path of reviewPaths) {
+    if (used.has(path)) continue;
+    const lines = parseJsonl(texts[path]);
+    const meta = lines.find(l => l.type === "run_meta");
+    const decisions = lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq);
+    out.push({ run_id: meta?.run_id || path, character: meta?.character, ascension: meta?.ascension,
+               model: meta?.model, game_version: meta?.game_version || null, meta, decisions });
+  }
+  runs = out.sort((a,b) => (b.meta?.start_time || 0) - (a.meta?.start_time || 0));
+  cardChars = null;   // 重新载入后角色集合可能变化，重置为全选
+  _cardModel = {};    // 清掉按版本缓存的统计/拟合结果
+  $("#status").textContent = `已载入 ${runs.length} 个对局` + (META ? "" : " · ⚠ 缺 meta.json（卡牌名/tooltip 不可用，请确认拖入的文件夹含 meta.json）");
+  renderRuns();
+  if (runs.length) selectRun(runs[0].run_id);
+  // 若当前停在统计/卡牌 tab，重载数据后同步刷新
+  const tStats = $("#tab-stats"), tCards = $("#tab-cards");
+  if (tStats && tStats.classList.contains("active")) renderStats();
+  if (tCards && tCards.classList.contains("active")) renderCards();
+}
+
+// ---------- 渲染 ----------
+const KIND_LABEL = { card_reward: "抓牌", event: "事件" };
+function verdict(d, threshold) {
+  if (d.player_pick_id == null) return "na";
+  if (d.player_pick_id === d.ai_pick_id) return "match";
+  if (Math.abs(d.player_delta_logit ?? 0) < threshold) return "close";
+  return "miss";
+}
+const VERDICT = { match:["一致","match"], close:["接近","close"], miss:["分歧","miss"], na:["未记","na"] };
+
+let versionFilter = "";
+let charFilter = "";
+let runsCollapsed = true;
+
+function renderRuns() {
+  // 按时间倒序：最新一局在前
+  const sorted = [...runs].sort((a,b) => (b.meta?.start_time || 0) - (a.meta?.start_time || 0));
+  const versions = [...new Set(runs.map(r => r.game_version || "未知"))].sort();
+  const chars = [...new Set(runs.map(r => r.character || "未知"))].sort();
+  $("#runs").innerHTML = `<div id="vfilter">
+    <span>版本</span>
+    <select id="versionSelect">
+      <option value="">全部</option>
+      ${versions.map(v => `<option value="${v}" ${v===versionFilter?'selected':''}>${v}</option>`).join("")}
+    </select>
+    <span>角色</span>
+    <select id="charSelect">
+      <option value="">全部</option>
+      ${chars.map(c => `<option value="${c}" ${c===charFilter?'selected':''}>${c}</option>`).join("")}
+    </select>
+    <span class="vcount">${runs.length} 局</span>
+    <span class="collapseToggle" onclick="toggleRuns()">${runsCollapsed ? '▸ 展开历史对局' : '▾ 折叠'}</span>
+  </div>`;
+  $("#versionSelect").onchange = e => { versionFilter = e.target.value; renderRuns(); };
+  $("#charSelect").onchange = e => { charFilter = e.target.value; renderRuns(); };
+  const makeCard = (r, onClick) => {
+    const el = document.createElement("div");
+    el.className = "run-card" + (r.run_id === currentRunId ? " active" : "");
+    el.innerHTML = `<div class="rc-title">${r.character || "未知"} · A${r.ascension ?? "?"}</div>
+      <div class="rc-sub">${r.game_version || "未知"} · ${r.decisions.length} 个决策点</div>`;
+    el.onclick = onClick;
+    return el;
+  };
+  if (runsCollapsed) {
+    // 折叠：渲染一行（随容器宽度自适应，放不下的截断）；点卡片选中，点「展开历史对局」看全部
+    const list = sorted.filter(r =>
+      (!versionFilter || (r.game_version || "未知") === versionFilter) &&
+      (!charFilter || (r.character || "未知") === charFilter));
+    const box = $("#runs");
+    const cw = box.clientWidth || 1200;
+    const cap = Math.max(1, Math.floor((cw - 36 + 10) / 210)) + 2;  // 一行大致能放几个（卡片 min-width 200）
+    for (const r of list.slice(0, cap)) box.appendChild(makeCard(r, () => selectRun(r.run_id)));
+    trimToOneRow(box);
+    if (versionFilter || charFilter) $("#runs .vcount").textContent = `${list.length}/${runs.length} 局`;
+    return;
+  }
+  let shown = 0;
+  for (const r of sorted) {
+    const v = r.game_version || "未知";
+    const c = r.character || "未知";
+    if (versionFilter && v !== versionFilter) continue;
+    if (charFilter && c !== charFilter) continue;
+    shown++;
+    $("#runs").appendChild(makeCard(r, () => selectRun(r.run_id)));
+  }
+  if (versionFilter || charFilter) $("#runs .vcount").textContent = `${shown}/${runs.length} 局`;
+}
+function toggleRuns() { runsCollapsed = !runsCollapsed; renderRuns(); }
+// 只保留第一行卡片：按实际换行位置截断（容器宽度变化时自适应）
+function trimToOneRow(box) {
+  const cards = [...box.querySelectorAll(".run-card")];
+  if (!cards.length) return;
+  const top = cards[0].offsetTop;
+  let cut = cards.length;
+  for (let i = 1; i < cards.length; i++) {
+    if (cards[i].offsetTop !== top) { cut = i; break; }
+  }
+  for (let i = cut; i < cards.length; i++) cards[i].remove();
+}
+function selectRun(runId) {
+  currentRunId = runId;
+  currentIdx = -1;
+  renderRuns();
+  renderDecisions();
+  if (getRun(runId).decisions.length) showDecision(0);
+  else $("#detail").innerHTML = `<div class="empty">该对局暂无决策点</div>`;
+}
+function getRun(id) { return runs.find(r => r.run_id === id); }
+
+function renderDecisions() {
+  const r = getRun(currentRunId);
+  const box = $("#decisions");
+  box.innerHTML = "";
+  const th = parseFloat($("#threshold").value) || 1.0;
+  const counts = { match:0, close:0, miss:0, na:0 };
+  r.decisions.forEach(d => counts[verdict(d, th)]++);
+  box.innerHTML = `<div id="summary">
+    <span>决策点 <b>${r.decisions.length}</b></span>
+    <span>一致 <b style="color:var(--match)">${counts.match}</b></span>
+    <span>接近 <b style="color:var(--close)">${counts.close}</b></span>
+    <span>分歧 <b style="color:var(--miss)">${counts.miss}</b></span>
+    ${counts.na ? `<span>未记 <b>${counts.na}</b></span>` : ""}
+  </div>`;
+  r.decisions.forEach((d, i) => {
+    const v = verdict(d, th);
+    const [txt, cls] = VERDICT[v];
+    const el = document.createElement("div");
+    el.className = "d-item" + (i === currentIdx ? " active" : "");
+    el.innerHTML = `<span class="seq">#${d.seq}</span>
+      <span class="kind ${d.decision_kind}">${KIND_LABEL[d.decision_kind] || d.decision_kind}</span>
+      <span class="floor">${d.floor} 层</span>
+      <span class="badge ${cls}">${txt}</span>`;
+    el.onclick = () => showDecision(i);
+    box.appendChild(el);
+  });
+}
+
+
+function _catOf(raw) {
+  if (raw.startsWith("CARD.")) return "cards";
+  if (raw.startsWith("RELIC.")) return "relics";
+  if (raw.startsWith("POTION.")) return "potions";
+  if (raw.startsWith("ENCOUNTER.")) return "encounters";
+  if (raw.startsWith("EVENT.")) return "events";
+  return null;
+}
+function _identOf(raw) { return raw.includes(".") ? raw.split(".").slice(1).join(".") : raw; }
+function _metaOf(raw) {
+  const c = _catOf(raw), id = _identOf(raw);
+  return (c && META && META[c]) ? META[c][id] : null;
+}
+function _label(raw) {
+  const m = _metaOf(raw);
+  if (!m) return _identOf(raw);
+  return typeof m === "string" ? m : (m.name || _identOf(raw));
+}
+function _fillVars(text, vars) {
+  if (!text) return "";
+  return text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)(:[^}]*)?\}/g, (m, name) => {
+    if (vars && vars[name] != null) return String(vars[name]);
+    return "…";
+  });
+}
+function _ttInfo(id) {
+  if (!id || !META) return null;
+  if (id.startsWith("CARD.") && META.cards) return META.cards[id.slice(5)] || null;
+  if (id.startsWith("RELIC.") && META.relics) return META.relics[id.slice(6)] || null;
+  if (id.startsWith("POTION.") && META.potions) return META.potions[id.slice(7)] || null;
+  if (id.endsWith(".title") && META.event_options) return META.event_options[id.slice(0, -6)] || null;
+  if (META.relics && META.relics[id]) return META.relics[id];
+  if (META.cards && META.cards[id]) return META.cards[id];
+  return null;
+}
+function _chip(raw) {
+  const label = _label(raw);
+  const tip = _ttInfo(raw) ? ` data-tt="${String(raw).replace(/"/g,'&quot;')}"` : "";
+  return `<span class="chip"${tip}>${label}</span>`;
+}
+
+function showDecision(idx) {
+  currentIdx = idx;
+  renderDecisions();
+  const r = getRun(currentRunId);
+  const d = r.decisions[idx];
+  currentVars = d.event_vars || {};
+  const th = parseFloat($("#threshold").value) || 1.0;
+  const v = verdict(d, th);
+  const [vtxt, vcls] = VERDICT[v];
+
+  const cands = [...d.candidates].sort((a,b)=>b.prob-a.prob);
+  const candHtml = cands.map(c => {
+    const isAI = c.row === (d.candidates.find(x=>x.id===d.ai_pick_id)?.row);
+    const isPl = c.id === d.player_pick_id;
+    const tag = isPl ? "你选了" : (isAI ? "AI 首选" : "");
+    const cid = _ttInfo(c.id) ? ` data-tt="${String(c.id).replace(/"/g,'&quot;')}"` : "";
+    return `<div class="cand ${isAI?'ai':''} ${isPl?'player':''}"${cid}>
+      ${tag ? `<span class="tag">${tag}</span>` : ""}
+      <div class="name">${c.label}</div>
+      <div class="prob">${(c.prob*100).toFixed(1)}%</div>
+      <div class="dl">Δ${c.delta_logit.toFixed(2)} · 相对最优 ${(Math.exp(c.delta_logit)*100).toFixed(1)}%</div>
+    </div>`;
+  }).join("");
+
+  const ctx = d.ctx || {};
+  const chips = (arr) => (arr||[]).map(_chip).join("");
+
+  const playerDelta = d.player_delta_logit == null ? "—" : d.player_delta_logit.toFixed(2);
+  const labelOf = (id) => {
+    if (id == null) return "—";
+    const c = (d.candidates || []).find(x => x.id === id);
+    return c ? c.label : _label(id);
+  };
+  const verdictHtml = {
+    match: `你和 AI 选了一样的「${labelOf(d.player_pick_id)}」`,
+    close: `你选了「${labelOf(d.player_pick_id)}」，与 AI 首选差距很小（Δ${playerDelta}）`,
+    miss: `你选了「${labelOf(d.player_pick_id)}」，AI 首选「${labelOf(d.ai_pick_id)}」（Δ${playerDelta}）`,
+    na: "本条是最后决策，未记录你的选择",
+  }[v];
+
+  $("#detail").innerHTML = `
+    <h2>#${d.seq} · ${KIND_LABEL[d.decision_kind] || d.decision_kind}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
+    <div class="sub">第 ${d.floor} 层 · 第 ${d.act+1} 幕 · 胜率预测 ${(d.state_pwin*100).toFixed(1)}%</div>
+    <div class="verdict ${vcls}">${verdictHtml}</div>
+    <div class="cards">${candHtml}</div>
+    <div class="ctx">
+      <h3>当时状态</h3>
+      <div class="statline">
+        <span>血量 <b>${ctx.hp}/${ctx.max_hp}</b></span>
+        <span>金币 <b>${ctx.gold}</b></span>
+        <span>进阶 <b>A${ctx.ascension ?? r.ascension ?? "?"}</b></span>
+      </div>
+      <h3>卡组（${(ctx.deck||[]).length} 张）</h3>
+      <div class="chips">${chips(ctx.deck)}</div>
+      <h3>遗物</h3>
+      <div class="chips">${chips(ctx.relics)}</div>
+      <h3>药水</h3>
+      <div class="chips">${ctx.potions?.length ? chips(ctx.potions) : '<span class="chip" style="color:var(--muted)">无</span>'}</div>
+    </div>
+    <div class="nav">
+      <button ${idx===0?'disabled':''} onclick="showDecision(${idx-1})">← 上一手</button>
+      <span class="pos">${idx+1} / ${r.decisions.length}</span>
+      <button ${idx>=r.decisions.length-1?'disabled':''} onclick="showDecision(${idx+1})">下一手 →</button>
+    </div>`;
+}
+
+
+
+// ---- 统计看板 ----
+const CHAR_COLORS = { "铁甲战士":"#e05c5c", "静默猎手":"#4dbd6d", "故障机器人":"#4da3ff", "储君":"#b07bff", "亡灵契约师":"#e5a93c", "愚者":"#3cc7b8" };
+let selectedChars = null;   // null = 全选
+let statsVersion = "";      // 空 = 全部版本
+
+function switchTab(tab) {
+  const isReview = tab === "review";
+  $("#tab-review").classList.toggle("active", isReview);
+  $("#tab-stats").classList.toggle("active", tab === "stats");
+  $("#tab-cards").classList.toggle("active", tab === "cards");
+  $("#runs").style.display = isReview ? "" : "none";
+  $("#drop").style.display = isReview ? "" : "none";
+  $("#main").style.display = isReview ? "" : "none";
+  $("#stats").style.display = tab === "stats" ? "block" : "none";
+  const cbox = $("#cards");
+  if (cbox) cbox.style.display = tab === "cards" ? "block" : "none";
+  if (tab === "stats") renderStats();
+  if (tab === "cards") renderCards();
+  if (isReview) renderRuns();   // 回到复盘页时重新排版（折叠一行需按当前宽度截断）
+}
+
+function decisionScore(delta) {
+  if (delta == null || isNaN(delta)) return null;
+  if (delta >= -0.693) return 100;   // ≥50%
+  if (delta >= -2.303) return 75;    // 10~50%
+  if (delta >= -4.605) return 40;    // 1~10%
+  return 0;                          // <1%
+}
+function runScore(decisions) {
+  const a = decisions.map(d => decisionScore(d.player_delta_logit)).filter(x => x != null);
+  return a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+}
+function fmtDate(ts) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+}
+
+function renderStats() {
+  // 过滤：决策数 >= 5
+  const valid = runs.filter(r => r.decisions.length >= 5);
+  const filtered = statsVersion ? valid.filter(r => (r.game_version||"未知") === statsVersion) : valid;
+  // 版本下拉
+  const versions = [...new Set(valid.map(r => r.game_version || "未知"))].sort();
+  const chars = [...new Set(valid.map(r => r.character || "未知"))].sort();
+  if (selectedChars === null) selectedChars = new Set(chars);
+  // 角色选择条
+  $("#charBar").innerHTML = `
+    <span class="cs cs-all" onclick="resetAllChars()">全部</span>
+    ${chars.map(c => `<span class="cs ${selectedChars.has(c) ? '' : 'off'}" data-c="${c}" onclick="toggleChar('${c}')"><span class="dot" style="background:${CHAR_COLORS[c]||'#888'}"></span>${c}</span>`).join("")}
+    <span class="sp"></span>
+    <select id="statsVersion" onchange="statsVersion=this.value;renderStats()">
+      <option value="">全部版本</option>
+      ${versions.map(v => `<option value="${v}" ${v===statsVersion?'selected':''}>${v}</option>`).join("")}
+    </select>`;
+  // 按角色分组（只保留选中的），按时间排序，算分
+  const byChar = {};
+  for (const r of filtered) {
+    const c = r.character || "未知";
+    if (!selectedChars.has(c)) continue;
+    const sc = runScore(r.decisions);
+    const ts = r.meta && r.meta.start_time;
+    if (sc == null || !ts) continue;
+    (byChar[c] = byChar[c] || []).push({ts, sc, win:r.meta && r.meta.win, asc:r.ascension});
+  }
+  for (const c in byChar) byChar[c].sort((a,b)=>a.ts-b.ts);
+  renderScoreCurve(byChar);
+  renderDist(byChar);
+}
+function resetAllChars() { selectedChars = null; renderStats(); }
+function toggleChar(c) {
+  const all = [...new Set(runs.map(r => r.character || "未知"))];
+  let cur = selectedChars === null ? new Set(all) : new Set(selectedChars);
+  if (cur.has(c)) {
+    // 已选中：若仅此一个 → 取消（全不选）；否则单选它（隔离到该角色）
+    if (cur.size === 1) cur = new Set();
+    else cur = new Set([c]);
+  } else {
+    cur.add(c); // 未选中 → 加上
+  }
+  selectedChars = cur;
+  renderStats();
+}
+
+function smoothPath(pts) {
+  // Catmull-Rom 样条转三次贝塞尔，返回 SVG path d
+  if (!pts || pts.length < 2) return "";
+  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i-1)], p1 = pts[i], p2 = pts[i+1], p3 = pts[Math.min(pts.length-1, i+2)];
+    const c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
+    const c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function renderScoreCurve(byChar) {
+  const W = 960, H = 320, mL = 44, mR = 16, mT = 14, mB = 34;
+  // 全局按时间排序，分配局序号（x 轴用局数，非时间缩放）
+  const all = [];
+  for (const c in byChar) for (const p of byChar[c]) all.push(p);
+  if (!all.length) { $("#scoreChart").innerHTML = '<div class="empty">无数据（可能决策数均 < 5）</div>'; return; }
+  all.sort((a,b) => a.ts - b.ts);
+  all.forEach((p, i) => p.idx = i);
+  const N = all.length;
+  const x = i => N === 1 ? (mL + (W-mL-mR)/2) : mL + i/(N-1) * (W - mL - mR);
+  const y = sc => mT + (1 - sc/100) * (H - mT - mB);
+  let g = `<svg viewBox="0 0 ${W} ${H}">`;
+  // 网格 + y 轴刻度
+  for (let sc = 0; sc <= 100; sc += 25) {
+    g += `<line class="grid" x1="${mL}" y1="${y(sc)}" x2="${W-mR}" y2="${y(sc)}"/>`;
+    g += `<text x="${mL-6}" y="${y(sc)+4}" text-anchor="end">${sc}</text>`;
+  }
+  // 日期标注（按局序号均匀，最多 8 个）
+  const step = Math.max(1, Math.ceil(N / 8));
+  all.forEach((p, i) => {
+    if (i % step !== 0 && i !== N-1) return;
+    g += `<text x="${x(i)}" y="${H-14}" text-anchor="middle">${fmtDate(p.ts)}</text>`;
+  });
+  // 角色：散点（淡）+ 平滑曲线（移动平均）
+  const legend = [];
+  const WIN = 7;
+  for (const c in byChar) {
+    const pts = [...byChar[c]].sort((a,b) => a.idx - b.idx);
+    const color = CHAR_COLORS[c] || "#888";
+    legend.push(`<span class="li"><span class="dot" style="background:${color}"></span>${c}(${pts.length})</span>`);
+    pts.forEach(p => g += `<circle cx="${x(p.idx)}" cy="${y(p.sc)}" r="3" fill="${color}" opacity=".45"/>`);
+    const sm = [];
+    for (let i = 0; i < pts.length; i++) {
+      const lo = Math.max(0, i - Math.floor(WIN/2)), hi = Math.min(pts.length-1, i + Math.floor(WIN/2));
+      let ssum = 0; for (let j = lo; j <= hi; j++) ssum += pts[j].sc;
+      sm.push(ssum / (hi - lo + 1));
+    }
+    if (sm.length >= 2) {
+      const smpts = pts.map((p, i) => ({x: x(p.idx), y: y(sm[i])}));
+      g += `<path d="${smoothPath(smpts)}" fill="none" stroke="${color}" stroke-width="2.5" opacity=".95"/>`;
+    }
+  }
+  g += `</svg>`;
+  $("#scoreChart").innerHTML = g + `<div class="legend">${legend.join("")}</div>`;
+}
+
+function renderDist(byChar) {
+  const W = 960, H = Math.max(120, 40 + Object.keys(byChar).length * 46), mL = 130, mR = 20, mT = 10, mB = 24;
+  const chars = Object.keys(byChar).sort((a,b)=>(byChar[b].length)-(byChar[a].length));
+  if (!chars.length) { $("#distChart").innerHTML = ""; return; }
+  const plotW = W - mL - mR;
+  let g = `<svg viewBox="0 0 ${W} ${H}">`;
+  for (let sc = 0; sc <= 100; sc += 25) {
+    const px = mL + sc/100*plotW;
+    g += `<line class="grid" x1="${px}" y1="${mT}" x2="${px}" y2="${H-mB}"/>`;
+    g += `<text x="${px}" y="${H-8}" text-anchor="middle">${sc}</text>`;
+  }
+  chars.forEach((c, i) => {
+    const scores = byChar[c].map(p=>p.sc).sort((a,b)=>a-b);
+    const q = p => { const k=(scores.length-1)*p; const f=Math.floor(k); return scores[f] + (k-f)*(scores[f+1]-scores[f]); };
+    const mn=scores[0], mx=scores[scores.length-1], q1=q(.25), med=q(.5), q3=q(.75);
+    const cy = mT + i*46 + 20;
+    const color = CHAR_COLORS[c] || "#888";
+    const px = v => mL + v/100*plotW;
+    g += `<text x="${mL-8}" y="${cy+4}" text-anchor="end">${c}</text>`;
+    g += `<line x1="${px(mn)}" y1="${cy}" x2="${px(mx)}" y2="${cy}" stroke="${color}" stroke-width="1.5"/>`;
+    g += `<rect x="${px(q1)}" y="${cy-10}" width="${px(q3)-px(q1)}" height="20" fill="${color}" opacity=".35"/>`;
+    g += `<line x1="${px(med)}" y1="${cy-10}" x2="${px(med)}" y2="${cy+10}" stroke="${color}" stroke-width="2.5"/>`;
+    g += `<text x="${px(mx)+5}" y="${cy+4}" fill="${color}" font-size="10">${med.toFixed(0)}</text>`;
+  });
+  g += `</svg>`;
+  $("#distChart").innerHTML = g;
+}
+
+// ---------- 卡牌偏好 ----------
+let cardChars = null;       // null = 全选（Set 表示已选角色）
+let cardVersion = "";       // "" = 全部版本
+let cardSort = "ai";        // ai | offers | diff | mine
+let cardMin = 10;           // 最少提供次数
+let cardQuery = "";         // 卡名搜索
+const CARD_MAXROWS = 300;
+
+// 模型结果按「版本筛选」缓存：key = 版本或 __all__
+let _cardModel = {};
+
+// 每个角色：置信加权 + Beta 平滑后的抓取偏好
+function buildCardModel() {
+  const cacheKey = cardVersion || "__all__";
+  if (_cardModel[cacheKey]) return _cardModel[cacheKey];
+  const per = {};   // char -> {decs, nDec}
+  for (const r of runs) {
+    const ch = r.character || "未知";
+    const ver = r.game_version || "未知";
+    if (cardVersion && ver !== cardVersion) continue;
+    const p = per[ch] = per[ch] || { decs: [], nDec: 0 };
+    for (const d of r.decisions) {
+      if (d.decision_kind !== "card_reward") continue;
+      const cands = d.candidates || [];
+      if (!cands.length) continue;
+      const ids = [], probs = [], labels = [];
+      let meIdx = -1;
+      for (const c of cands) {
+        const isSkip = c.id === "SKIP";
+        ids.push(isSkip ? "__SKIP__" : c.id);
+        probs.push(Math.max(0, c.prob || 0));
+        labels.push(isSkip ? "跳过" : (c.label || c.id));
+        if (c.id === d.player_pick_id) meIdx = ids.length - 1;
+      }
+      let s = 0;
+      for (const x of probs) s += x;
+      if (s > 0) for (let i = 0; i < probs.length; i++) probs[i] /= s;
+      p.nDec++;
+      // 置信权重 w = 首选与次选概率差：AI 越笃定，这条样本越能代表「偏好」
+      const top = [...probs].sort((a, b) => b - a);
+      const w = Math.max(0, (top[0] || 0) - (top[1] || 0));
+      p.decs.push({ ids, probs, labels, meIdx, w });
+    }
+  }
+  const out = {};
+  for (const ch in per) {
+    const decs = per[ch].decs;
+    const rawMeanW = decs.length ? decs.reduce((s, x) => s + x.w, 0) / decs.length : 0;
+    const meanW = rawMeanW > 1e-6 ? rawMeanW : 1;   // 归一化后 Σw ≈ 决策数
+    const agg = {};
+    for (const d of decs) {
+      const w = d.w / meanW;
+      for (let i = 0; i < d.ids.length; i++) {
+        const id = d.ids[i];
+        const e = agg[id] = agg[id] || { id, label: d.labels[i], offers: 0, W: 0, Wp: 0, Wpick: 0 };
+        e.offers++;
+        e.W += w;
+        e.Wp += w * d.probs[i];
+        if (i === d.meIdx) e.Wpick += w;
+      }
+    }
+    // 先验 p0：非跳过卡的整体加权抓取率（Beta 平滑的均值）
+    let sw = 0, swp = 0;
+    for (const id in agg) { if (id === "__SKIP__") continue; sw += agg[id].W; swp += agg[id].Wpick; }
+    const p0 = sw > 1e-9 ? swp / sw : 0.15;
+    out[ch] = { agg, nDec: per[ch].nDec, p0 };
+  }
+  _cardModel[cacheKey] = out;
+  return out;
+}
+
+function renderCards() {
+  const chars = [...new Set(runs.map(r => r.character || "未知"))];
+  const versions = [...new Set(runs.map(r => r.game_version || "未知"))].sort();
+  if (cardChars === null) cardChars = new Set(chars);
+  $("#cardBar").innerHTML = `
+    <span class="cs cs-all" onclick="resetCardChars()">全部</span>
+    ${chars.map(c => `<span class="cs ${cardChars.has(c) ? '' : 'off'}" title="单击只看该角色 · Shift/⌘ 单击多选" onclick="toggleCardChar(event,'${c}')"><span class="dot" style="background:${CHAR_COLORS[c]||'#888'}"></span>${c}</span>`).join("")}
+    <span class="sp"></span>
+    <span class="lbl">版本</span>
+    <select onchange="cardVersion=this.value;renderCardTables()">
+      <option value="">全部版本</option>
+      ${versions.map(v => `<option value="${v}" ${v===cardVersion?'selected':''}>${v}</option>`).join("")}
+    </select>
+    <span class="lbl">排序</span>
+    <select onchange="cardSort=this.value;renderCardTables()">
+      <option value="ai" ${cardSort==='ai'?'selected':''}>AI 概率</option>
+      <option value="diff" ${cardSort==='diff'?'selected':''}>偏差（我−AI）</option>
+      <option value="mine" ${cardSort==='mine'?'selected':''}>我抓率</option>
+      <option value="offers" ${cardSort==='offers'?'selected':''}>提供次数</option>
+    </select>
+    <span class="lbl">最少提供</span>
+    <input type="number" min="1" step="1" value="${cardMin}" onchange="cardMin=Math.max(1,+this.value||1);renderCardTables()">
+    <input type="text" placeholder="搜索卡名" value="${(cardQuery||'').replace(/"/g,'&quot;')}" oninput="cardQuery=this.value;renderCardTables()">
+  `;
+  renderCardTables();
+}
+
+function renderCardTables() {
+  const model = buildCardModel();
+  const q = (cardQuery || "").trim().toLowerCase();
+  const order = Object.keys(model)
+    .filter(c => !cardChars || cardChars.has(c))
+    .sort((a, b) => (model[b].nDec || 0) - (model[a].nDec || 0));
+  const boxes = [];
+  for (const ch of order) {
+    const M = model[ch];
+    const rows = Object.keys(M.agg).map(id => {
+      const e = M.agg[id];
+      const aiProb = e.W > 1e-9 ? e.Wp / e.W : 0;              // B：置信加权平均概率
+      const myRate = (e.Wpick + 3 * M.p0) / (e.W + 3);          // B：Beta(α=3) 平滑
+      return { id, label: e.label, offers: e.offers, aiProb, myRate };
+    }).filter(x => x.offers >= cardMin && (!q || x.label.toLowerCase().includes(q)));
+    if (!rows.length) continue;
+    const cmp = {
+      ai:     (a, b) => b.aiProb - a.aiProb || b.offers - a.offers,
+      diff:   (a, b) => Math.abs(b.myRate - b.aiProb) - Math.abs(a.myRate - a.aiProb) || b.offers - a.offers,
+      mine:   (a, b) => b.myRate - a.myRate || b.offers - a.offers,
+      offers: (a, b) => b.offers - a.offers,
+    }[cardSort] || ((a, b) => b.offers - a.offers);
+    rows.sort(cmp);
+    const total = rows.length;
+    const trs = rows.slice(0, CARD_MAXROWS).map(x => {
+      const aiPct = x.aiProb * 100, myPct = x.myRate * 100, dd = myPct - aiPct;
+      const cls = dd > 2 ? "pos" : dd < -2 ? "neg" : "dim";
+      const tip = x.id !== "__SKIP__" && _ttInfo(x.id) ? ` data-tt="${String(x.id).replace(/"/g,'&quot;')}"` : "";
+      return `<tr>
+        <td class="name"${tip}>${x.label}${x.offers < 3 ? ' <span class="dim">·样本少</span>' : ""}</td>
+        <td class="num">${x.offers}</td>
+        <td class="num">${aiPct.toFixed(0)}%</td>
+        <td class="num">${myPct.toFixed(0)}%</td>
+        <td class="num ${cls}">${dd > 0 ? "+" : ""}${dd.toFixed(0)}</td>
+        <td class="barw">
+          <div class="mb"><i class="ai" style="width:${Math.min(100, aiPct).toFixed(1)}%"></i></div>
+          <div class="mb"><i class="me" style="width:${Math.min(100, myPct).toFixed(1)}%"></i></div>
+        </td>
+      </tr>`;
+    }).join("");
+    boxes.push(`<div class="cbox">
+      <h3>${ch}<span class="sub">${M.nDec || 0} 个抓牌决策 · ${total} 张卡（提供 ≥ ${cardMin} 次）${total > CARD_MAXROWS ? ` · 仅显示前 ${CARD_MAXROWS}` : ""}</span></h3>
+      <table>
+        <thead><tr>
+          <th class="name">卡牌</th><th>提供</th><th>AI 概率</th><th>我抓</th><th>差</th><th class="barw"></th>
+        </tr></thead>
+        <tbody>${trs}</tbody>
+      </table>
+      <div class="legend2">
+        <span><span class="dot" style="background:var(--accent)"></span>AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）</span>
+        <span><span class="dot" style="background:var(--match)"></span>我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）</span>
+        <span>差 = 我 − AI（百分点）</span>
+      </div>
+    </div>`);
+  }
+  $("#cardsTable").innerHTML = boxes.length ? boxes.join("") : `<div class="empty">没有符合条件的数据</div>`;
+}
+
+function resetCardChars() { cardChars = null; renderCards(); }
+function toggleCardChar(ev, c) {
+  const all = [...new Set(runs.map(r => r.character || "未知"))];
+  const multi = !!(ev && (ev.shiftKey || ev.metaKey || ev.ctrlKey));
+  let cur = cardChars === null ? new Set(all) : new Set(cardChars);
+  if (multi) {
+    // Shift / ⌘ 单击：多选
+    if (cur.has(c)) { cur.delete(c); if (!cur.size) cur = new Set(all); }
+    else cur.add(c);
+  } else if (cur.size === 1 && cur.has(c)) {
+    cur = new Set(all);          // 再点一次当前唯一角色 → 回到全部
+  } else {
+    cur = new Set([c]);          // 单击任意角色（含切换新角色）→ 只看它
+  }
+  cardChars = cur;
+  renderCards();
+}
+
+// ---------- 卡牌悬停 tooltip ----------
+function showTip(el, c) {
+  const t = $("#tip");
+  t.innerHTML = `<div class="t-name">${c.name}${c.cost >= 0 ? ` <span class="t-cost">${c.cost}</span>` : ""}</div>
+    <div class="t-meta">${c.type || ""}${c.rarity ? " · " + c.rarity : ""}</div>
+    <div class="t-desc">${_fillVars(c.desc || "", currentVars).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div>`;
+  t.style.display = "block";
+  const r = el.getBoundingClientRect();
+  let left = r.left;
+  if (left + 300 > window.innerWidth) left = window.innerWidth - 310;
+  t.style.left = left + "px";
+  t.style.top = (r.bottom + 6) + "px";
+}
+function hideTip() { $("#tip").style.display = "none"; }
+document.addEventListener("mouseover", e => {
+  const el = e.target.closest("[data-tt]");
+  if (!el) return;
+  const c = _ttInfo(el.dataset.tt);
+  if (c) showTip(el, c);
+});
+document.addEventListener("mouseout", e => {
+  if (e.target.closest("[data-tt]")) hideTip();
+});
+
+// ---------- 事件绑定 ----------
+$("#pick").onclick = async () => {
+  try {
+    const dir = await window.showDirectoryPicker();
+    const handles = await readAllFiles(dir);
+    await loadFromHandles(handles);
+  } catch (e) {
+    if (e.name !== "AbortError") $("#status").textContent = "系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。";
+  }
+};
+$("#threshold").onchange = () => { if (currentRunId) { renderDecisions(); if (currentIdx>=0) showDecision(currentIdx); } };
+
+// 折叠时「一行」随窗口宽度自适应
+let _rzTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(_rzTimer);
+  _rzTimer = setTimeout(() => {
+    if (runsCollapsed && $("#runs") && $("#runs").style.display !== "none") renderRuns();
+  }, 150);
+});
+
+// 拖拽目录
+const drop = $("#drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", async e => {
+  e.preventDefault(); drop.classList.remove("over");
+  const items = [...e.dataTransfer.items];
+  const files = {};
+  for (const item of items) {
+    const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
+    if (entry) await traverse(entry, files);
+    else if (item.kind === "file") { const f = item.getAsFile(); if (f.name.endsWith(".jsonl")) files[f.name] = f; }
+  }
+  await loadFromHandles(files);
+});
+async function traverse(entry, files) {
+  if (entry.isFile) { files[entry.fullPath.replace(/^\//,"")] = await new Promise(r => entry.file(r)); return; }
+  if (entry.isDirectory) {
+    const entries = await readAllEntries(entry.createReader());
+    for (const e of entries) await traverse(e, files);
+  }
+}
+function readAllEntries(reader) {
+  return new Promise((resolve, reject) => {
+    const all = [];
+    const read = () => reader.readEntries(batch => {
+      if (batch.length) { all.push(...batch); read(); } else resolve(all);
+    }, reject);
+    read();
+  });
+}
+
+// 样例数据（离线演示，无需文件）
+$("#demo").onclick = () => {
+  buildRuns({
+    "runs.jsonl": JSON.stringify({ run_id:"6f607e3a-2", character:"故障机器人", ascension:5, model:"DEFECT-...", game_version:"v0.115.0", file:"reviews/6f607e3a-2.jsonl" }),
+    "reviews/6f607e3a-2.jsonl": [
+      { type:"run_meta", run_id:"6f607e3a-2", character:"故障机器人", ascension:5, model:"DEFECT-s48d12-h15-v104813-ema", game_version:"v0.115.0" },
+      { type:"decision", run_id:"6f607e3a-2", seq:1, floor:1, act:0, decision_kind:"event", node_model_id:"涅奥",
+        ctx:{character:"故障机器人",hp:60,max_hp:75,gold:99,deck:["进阶之灾","防御","防御","防御","防御","双重释放","打击","打击","打击","打击","电击"],relics:["破损核心","涅奥的护符","铅制镇纸","松动羊毛剪"],potions:[],ascension:5},
+        candidates:[
+          {row:0,id:"RELIC.涅奥的护符",label:"涅奥的护符",logit:-23.33,prob:0.994,delta_logit:0,banned:false},
+          {row:1,id:"RELIC.铅制镇纸",label:"铅制镇纸",logit:-28.98,prob:0.0035,delta_logit:-5.65,banned:false},
+          {row:2,id:"RELIC.松动羊毛剪",label:"松动羊毛剪",logit:-29.26,prob:0.0026,delta_logit:-5.93,banned:false}],
+        ai_pick_id:"RELIC.涅奥的护符",ai_pick_metric:"policy",state_pwin:0.851,state_value:1.005,
+        player_pick_id:"RELIC.涅奥的护符",player_delta_logit:0.0 },
+      { type:"decision", run_id:"6f607e3a-2", seq:2, floor:3, act:0, decision_kind:"card_reward", node_model_id:null,
+        ctx:{character:"故障机器人",hp:52,max_hp:75,gold:120,deck:["打击","打击","打击","防御","防御","双重释放","电击"],relics:["破损核心","涅奥的护符"],potions:[],ascension:5},
+        candidates:[
+          {row:3,id:"CARD.暴涨",label:"暴涨",logit:9.98,prob:0.998,delta_logit:0,banned:false},
+          {row:2,id:"CARD.光束射线",label:"光束射线",logit:3.48,prob:0.0015,delta_logit:-6.5,banned:false},
+          {row:0,id:"SKIP",label:"跳过",logit:2.09,prob:0.0004,delta_logit:-7.9,banned:false},
+          {row:1,id:"CARD.同步",label:"同步",logit:-0.87,prob:0.00002,delta_logit:-10.9,banned:false}],
+        ai_pick_id:"CARD.暴涨",ai_pick_metric:"policy",state_pwin:0.88,state_value:1.04,
+        player_pick_id:"CARD.光束射线",player_delta_logit:-6.5 }
+    ].map(o=>JSON.stringify(o)).join("\n"),
+  });
+};
+
+// 自动加载内嵌数据（review.py 生成的 report.html 会注入 window.__STS2_DATA__）
+// 延迟到 DOM 全解析完（#stats/#cards/#tip 位于主脚本结束标签之后），时序与 demo 按钮一致
+if (typeof window.__STS2_DATA__ === "object" && window.__STS2_DATA__) {
+  window.addEventListener("DOMContentLoaded", () => buildRuns(window.__STS2_DATA__));
+}
+</script>
+<div id="stats">
+  <div id="charBar"></div>
+  <div id="charts">
+    <div class="chart-box"><h3>评分曲线 · 按时间（每局一个点，同角色连线）</h3><div id="scoreChart"></div></div>
+    <div class="chart-box"><h3>评分分布 · 按角色（箱线图）</h3><div id="distChart"></div></div>
+  </div>
+</div>
+<div id="cards">
+  <div id="cardBar"></div>
+  <div id="cardsTable"></div>
+</div>
+<div id="tip"></div>
+</body>
+</html>

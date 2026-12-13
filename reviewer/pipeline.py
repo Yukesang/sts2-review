@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""pipeline：批量把历史 .run 存档重建成 review 记录（SpireNet 复盘，增量）。
+
+需要推理服务已在运行（advisor_server.py，连 127.0.0.1:<port>）。产出：
+    <data>/runs.jsonl + <data>/reviews/<run_id>.jsonl
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from . import config
+from .vocab import Vocab
+from .reconstruct import RunReconstructor
+from .tables import StateToTables, build_decision_frame
+from protocol import AdvisorClient  # vendored（config 已把 server 加进 sys.path）
+
+VOCAB_HASH = 0x82D83FD5
+CATALOG_HASH = 0x94BE17D6
+
+
+def label_for(vocab: Vocab, st: StateToTables, cand_id: str, table: str | None) -> str:
+    """把候选 id（如 CARD.PREPARED / LEAD_PAPERWEIGHT）转中文显示名。"""
+    if cand_id.startswith("CARD."):
+        name = cand_id[5:]
+        return vocab.name("card", st.cid("card", name))
+    if table == "relics":
+        return vocab.name("relic", st.cid("relic", cand_id))
+    if table == "cards":
+        return vocab.name("card", st.cid("card", cand_id))
+    # 事件文本选项：直接用 key
+    return cand_id.split(".")[0] if cand_id else cand_id
+
+
+def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: AdvisorClient, out_dir: Path, *, force: bool = False) -> str:
+    """处理一局，返回 "ok" / "skip" / "empty" / "fail"。"""
+    try:
+        run = json.loads(run_file.read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"  [跳过] {run_file.name}: 解析失败 {e}")
+        return "fail"
+    rec = RunReconstructor(run)
+    run_id = f"{run_file.stem}-{rec.build_id}"
+    # 增量：已处理过就跳过
+    if not force and (out_dir / "reviews" / f"{run_id}.jsonl").exists():
+        return "skip"
+
+    points = rec.reconstruct()
+    if not points:
+        return "empty"
+    reviews = [{
+        "type": "run_meta", "run_id": run_id, "schema_version": 1,
+        "character": rec.character, "ascension": rec.ascension,
+        "game_version": rec.build_id, "source": "run-reconstruction",
+        "win": rec.win,
+    }]
+    seq = 0
+    for p in points:
+        p["character"] = rec.character
+        p["ascension"] = rec.ascension
+        try:
+            frame = build_decision_frame(p, st, vocab_hash=VOCAB_HASH, catalog_hash=CATALOG_HASH, step_id=p["floor"])
+            resp = client.infer(seq, run_id, frame)
+        except Exception as e:
+            print(f"  [infer 失败] {run_id} #{p['floor']}: {e}")
+            continue
+        actions = resp.get("actions", [])
+        if not actions:
+            continue
+        seq += 1
+        cands = []
+        cpoint = st.expanded_candidates(p)
+
+        def _mk(row, cid, label):
+            a = next((x for x in actions if x["row"] == row), None)
+            return {
+                "row": row, "id": cid, "label": label,
+                "logit": a["logit"] if a else 0.0,
+                "prob": a["prob"] if a else 0.0,
+                "delta_logit": a["delta_logit"] if a else 0.0,
+            }
+        if p["kind"] == "card_reward":
+            for i, c in enumerate(cpoint):
+                cands.append(_mk(i + 1, c["id"], label_for(vocab, st, c["id"], c.get("table"))))
+            if any(x["row"] == 0 for x in actions):
+                cands.append(_mk(0, "SKIP", "跳过"))
+        else:
+            for i, c in enumerate(cpoint):
+                cands.append(_mk(i, c["id"], label_for(vocab, st, c["id"], c.get("table"))))
+        # AI 首选 = 非 banned 里 prob 最高
+        ai = max(cands, key=lambda c: c["prob"])
+        pick_id = p.get("player_pick")
+        pick = next((c for c in cands if c["id"] == pick_id), None)
+        reviews.append({
+            "type": "decision", "run_id": run_id, "schema_version": 1,
+            "source": "run-reconstruction", "context_quality": "partial",
+            "seq": seq, "floor": p["floor"], "act": p["act"],
+            "decision_kind": p["kind"], "node_model_id": p["node_model_id"],
+            "ctx": p["ctx"], "candidates": cands,
+            "ai_pick_id": ai["id"], "ai_pick_metric": "policy",
+            "player_pick_id": pick_id,
+            "player_delta_logit": pick["delta_logit"] if pick else None,
+            "state_pwin": resp.get("pwin"), "state_value": resp.get("value"),
+        })
+    if seq == 0:
+        return "empty"
+    (out_dir / "reviews").mkdir(parents=True, exist_ok=True)
+    (out_dir / "reviews" / f"{run_id}.jsonl").write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in reviews) + "\n",
+        encoding="utf-8",
+    )
+    with (out_dir / "runs.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps({
+            "run_id": run_id, "character": rec.character, "ascension": rec.ascension,
+            "game_version": rec.build_id, "source": "run-reconstruction",
+            "schema_version": 1, "file": f"reviews/{run_id}.jsonl",
+        }, ensure_ascii=False, separators=(",", ":")) + "\n")
+    print(f"  ✓ {run_file.name} ({rec.build_id}, {rec.character}) → {seq} 个决策点")
+    return "ok"
+
+
+def run(files: list[Path] | None = None, *, out_dir: Path | None = None, limit: int | None = None,
+        force: bool = False, host: str = "127.0.0.1", port: int | None = None) -> dict:
+    out_dir = Path(out_dir) if out_dir else config.data_dir()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    reviews_dir = out_dir / "reviews"
+    if force and reviews_dir.exists():
+        for f in reviews_dir.glob("*.jsonl"):
+            f.unlink()
+        (out_dir / "runs.jsonl").unlink(missing_ok=True)
+
+    if files is None:
+        files = config.find_run_files()
+    if limit:
+        files = files[:limit]
+
+    vocab_dir = config.vocab_dir()
+    vocab = Vocab.load(vocab_dir)
+    st = StateToTables(vocab_dir)
+
+    stats = {"ok": 0, "skip": 0, "empty": 0, "fail": 0}
+    print(f"共 {len(files)} 个 .run 文件")
+    with AdvisorClient(host, port or config.SERVER_PORT) as client:
+        for f in files:
+            res = process_run(Path(f), st, vocab, client, out_dir, force=force)
+            stats[res] = stats.get(res, 0) + 1
+    print(f"完成：新增 {stats['ok']}，跳过 {stats['skip']}，无决策 {stats['empty']}，失败 {stats['fail']}。输出: {out_dir}")
+    return stats
+
+
+def main() -> int:
+    import os
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--limit", type=int, default=None, help="只跑前 N 局")
+    ap.add_argument("--runs-dir", default=None, help=".run 目录（默认自动探测游戏存档）")
+    ap.add_argument("--vocab-dir", default=None, help="vocab 目录（默认 vendored）")
+    ap.add_argument("--out-dir", default=None, help="输出目录（默认 ./data）")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=None)
+    ap.add_argument("--force", action="store_true", help="忽略增量，全量重跑")
+    args = ap.parse_args()
+
+    if args.vocab_dir:
+        os.environ["STS2_VOCAB_DIR"] = args.vocab_dir
+    if args.out_dir:
+        os.environ["STS2_DATA_DIR"] = args.out_dir
+    if args.port:
+        os.environ["STS2_PORT"] = str(args.port)
+
+    files = None
+    if args.runs_dir:
+        files = sorted(Path(args.runs_dir).glob("**/history/*.run"))
+    run(files, limit=args.limit, force=args.force, host=args.host, port=args.port)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
