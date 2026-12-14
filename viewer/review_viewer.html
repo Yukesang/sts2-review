@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>杀戮尖塔2 复盘</title>
 <style>
@@ -22,6 +24,8 @@
            border-radius:6px; font-size:13px; cursor:pointer; font-weight:600; }
   button:hover { filter:brightness(1.1); }
   button.ghost { background:var(--panel2); color:var(--text); border:1px solid var(--border); }
+  button.demo-hint { background:none; border:none; border-radius:0; color:#6a7178; font-size:11px; padding:0 2px; font-family:inherit; font-weight:400; }
+  button.demo-hint:hover { color:#9aa1a9; text-decoration:underline; filter:none; }
   label { font-size:12px; color:var(--muted); }
   input[type=number] { width:56px; background:var(--panel2); color:var(--text);
            border:1px solid var(--border); border-radius:4px; padding:4px 6px; }
@@ -35,17 +39,30 @@
   #vfilter .vcount { margin-left:auto; }
   #vfilter .collapseToggle { cursor:pointer; color:var(--accent); font-weight:600; margin-left:10px; }
   #vfilter .collapseToggle:hover { text-decoration:underline; }
+  #vfilter .hide-short { display:flex; align-items:center; gap:4px; cursor:pointer; margin-left:8px; }
+  #vfilter .hide-short input { cursor:pointer; }
   .run-card { border:1px solid var(--border); border-radius:8px; padding:10px 14px;
-           cursor:pointer; background:var(--panel2); min-width:200px; }
+           cursor:pointer; background:var(--panel2); min-width:200px;
+           display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .run-card:hover { border-color:var(--accent); }
   .run-card.active { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+  .run-card .rc-main { min-width:0; }
   .run-card .rc-title { font-weight:600; font-size:14px; }
   .run-card .rc-sub { font-size:12px; color:var(--muted); margin-top:4px; }
+  .run-card .rc-grade { font-size:28px; font-weight:800; line-height:1; flex-shrink:0; }
+  .g-S  { color:#f5b301; text-shadow:0 0 10px rgba(245,179,1,.30); }
+  .g-Ap { color:#ef4444; }
+  .g-A  { color:#f97316; }
+  .g-B  { color:#3b82f6; }
+  .g-C  { color:#22c55e; }
+  .g-D  { color:#9ca3af; }
+  #summary .run-score { font-size:13px; font-weight:700; color:var(--text); }
+  #summary .grade-chip { font-weight:800; font-size:13px; line-height:1; }
   main { display:grid; grid-template-columns: 300px 1fr; min-height:calc(100vh - 120px); }
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
   #decisions { border-right:1px solid var(--border); overflow-y:auto; max-height:calc(100vh - 120px); }
   #summary { padding:12px 16px; border-bottom:1px solid var(--border); font-size:12px; color:var(--muted);
-             display:flex; gap:12px; flex-wrap:wrap; }
+             display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
   #summary b { color:var(--text); }
   .d-item { display:flex; align-items:center; gap:10px; padding:10px 16px; cursor:pointer;
            border-bottom:1px solid var(--border); }
@@ -164,7 +181,7 @@
 <header>
   <h1>杀戮尖塔2 复盘</h1>
   <button id="pick">📂 打开数据目录</button>
-  <button id="demo" class="ghost">载入样例</button>
+  <button id="demo" class="demo-hint">载入样例（测试用）</button>
   <div class="spacer"></div>
   <label>平局阈值 logit <input id="threshold" type="number" value="1.0" step="0.5"></label>
   <span id="status">未载入</span>
@@ -175,7 +192,7 @@
   <button id="tab-cards" class="tab" onclick="switchTab('cards')">卡牌偏好</button>
 </nav>
 <div id="runs"></div>
-<div id="drop" class="hint">把 data 文件夹（含 runs.jsonl + reviews/）拖到这里 ← 推荐，最稳</div>
+<div id="drop" class="hint">把 data 文件夹拖到这里</div>
 <main id="main">
   <aside id="decisions"><div class="empty">先选择一个对局</div></aside>
   <section id="detail"><div class="empty">← 从左侧选择决策点查看</div></section>
@@ -242,11 +259,14 @@ function buildRuns(texts) {
                model: meta?.model, game_version: meta?.game_version || null, meta, decisions });
   }
   runs = out.sort((a,b) => (b.meta?.start_time || 0) - (a.meta?.start_time || 0));
+  dataLoaded = true;
+  $("#drop").style.display = "none";   // 载入数据后隐藏拖拽提示
   cardChars = null;   // 重新载入后角色集合可能变化，重置为全选
   _cardModel = {};    // 清掉按版本缓存的统计/拟合结果
   $("#status").textContent = `已载入 ${runs.length} 个对局` + (META ? "" : " · ⚠ 缺 meta.json（卡牌名/tooltip 不可用，请确认拖入的文件夹含 meta.json）");
   renderRuns();
-  if (runs.length) selectRun(runs[0].run_id);
+  const firstVisible = runs.find(r => !hideShort || r.decisions.length >= 5) || runs[0];
+  if (firstVisible) selectRun(firstVisible.run_id);
   // 若当前停在统计/卡牌 tab，重载数据后同步刷新
   const tStats = $("#tab-stats"), tCards = $("#tab-cards");
   if (tStats && tStats.classList.contains("active")) renderStats();
@@ -266,6 +286,8 @@ const VERDICT = { match:["一致","match"], close:["接近","close"], miss:["分
 let versionFilter = "";
 let charFilter = "";
 let runsCollapsed = true;
+let hideShort = true;   // 默认隐藏 <5 决策点的短局
+let dataLoaded = false;  // 是否已载入数据（载入后隐藏拖拽提示）
 
 function renderRuns() {
   // 按时间倒序：最新一局在前
@@ -283,16 +305,23 @@ function renderRuns() {
       <option value="">全部</option>
       ${chars.map(c => `<option value="${c}" ${c===charFilter?'selected':''}>${c}</option>`).join("")}
     </select>
+    <label class="hide-short"><input type="checkbox" id="hideShort" ${hideShort ? "checked" : ""}> 隐藏 &lt;5 决策点</label>
     <span class="vcount">${runs.length} 局</span>
     <span class="collapseToggle" onclick="toggleRuns()">${runsCollapsed ? '▸ 展开历史对局' : '▾ 折叠'}</span>
   </div>`;
   $("#versionSelect").onchange = e => { versionFilter = e.target.value; renderRuns(); };
   $("#charSelect").onchange = e => { charFilter = e.target.value; renderRuns(); };
+  $("#hideShort").onchange = e => { hideShort = e.target.checked; renderRuns(); };
   const makeCard = (r, onClick) => {
     const el = document.createElement("div");
     el.className = "run-card" + (r.run_id === currentRunId ? " active" : "");
-    el.innerHTML = `<div class="rc-title">${r.character || "未知"} · A${r.ascension ?? "?"}</div>
-      <div class="rc-sub">${r.game_version || "未知"} · ${r.decisions.length} 个决策点</div>`;
+    const sc = runScore(r.decisions);
+    const g = grade(sc);
+    el.innerHTML = `<div class="rc-main">
+        <div class="rc-title">${r.character || "未知"} · A${r.ascension ?? "?"}</div>
+        <div class="rc-sub">${r.game_version || "未知"} · ${r.decisions.length} 个决策点</div>
+      </div>
+      <div class="rc-grade ${gradeClass(g)}">${g === "?" ? "—" : g}</div>`;
     el.onclick = onClick;
     return el;
   };
@@ -300,13 +329,14 @@ function renderRuns() {
     // 折叠：渲染一行（随容器宽度自适应，放不下的截断）；点卡片选中，点「展开历史对局」看全部
     const list = sorted.filter(r =>
       (!versionFilter || (r.game_version || "未知") === versionFilter) &&
-      (!charFilter || (r.character || "未知") === charFilter));
+      (!charFilter || (r.character || "未知") === charFilter) &&
+      (!hideShort || r.decisions.length >= 5));
     const box = $("#runs");
     const cw = box.clientWidth || 1200;
     const cap = Math.max(1, Math.floor((cw - 36 + 10) / 210)) + 2;  // 一行大致能放几个（卡片 min-width 200）
     for (const r of list.slice(0, cap)) box.appendChild(makeCard(r, () => selectRun(r.run_id)));
     trimToOneRow(box);
-    if (versionFilter || charFilter) $("#runs .vcount").textContent = `${list.length}/${runs.length} 局`;
+    if (versionFilter || charFilter || hideShort) $("#runs .vcount").textContent = `${list.length}/${runs.length} 局`;
     return;
   }
   let shown = 0;
@@ -315,10 +345,11 @@ function renderRuns() {
     const c = r.character || "未知";
     if (versionFilter && v !== versionFilter) continue;
     if (charFilter && c !== charFilter) continue;
+    if (hideShort && r.decisions.length < 5) continue;
     shown++;
     $("#runs").appendChild(makeCard(r, () => selectRun(r.run_id)));
   }
-  if (versionFilter || charFilter) $("#runs .vcount").textContent = `${shown}/${runs.length} 局`;
+  if (versionFilter || charFilter || hideShort) $("#runs .vcount").textContent = `${shown}/${runs.length} 局`;
 }
 function toggleRuns() { runsCollapsed = !runsCollapsed; renderRuns(); }
 // 只保留第一行卡片：按实际换行位置截断（容器宽度变化时自适应）
@@ -349,7 +380,10 @@ function renderDecisions() {
   const th = parseFloat($("#threshold").value) || 1.0;
   const counts = { match:0, close:0, miss:0, na:0 };
   r.decisions.forEach(d => counts[verdict(d, th)]++);
+  const sc = runScore(r.decisions);
+  const g = grade(sc);
   box.innerHTML = `<div id="summary">
+    <span class="run-score">评分 ${sc == null ? "—" : sc.toFixed(1)} <span class="grade-chip ${gradeClass(g)}">${g === "?" ? "" : g}</span></span>
     <span>决策点 <b>${r.decisions.length}</b></span>
     <span>一致 <b style="color:var(--match)">${counts.match}</b></span>
     <span>接近 <b style="color:var(--close)">${counts.close}</b></span>
@@ -491,7 +525,7 @@ function switchTab(tab) {
   $("#tab-stats").classList.toggle("active", tab === "stats");
   $("#tab-cards").classList.toggle("active", tab === "cards");
   $("#runs").style.display = isReview ? "" : "none";
-  $("#drop").style.display = isReview ? "" : "none";
+  $("#drop").style.display = (isReview && !dataLoaded) ? "" : "none";
   $("#main").style.display = isReview ? "" : "none";
   $("#stats").style.display = tab === "stats" ? "block" : "none";
   const cbox = $("#cards");
@@ -512,6 +546,17 @@ function runScore(decisions) {
   const a = decisions.map(d => decisionScore(d.player_delta_logit)).filter(x => x != null);
   return a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
 }
+const GRADE_CLASS = { "S":"g-S", "A+":"g-Ap", "A":"g-A", "B":"g-B", "C":"g-C", "D":"g-D", "?":"g-D" };
+function grade(sc) {
+  if (sc == null) return "?";
+  if (sc >= 90) return "S";
+  if (sc >= 75) return "A+";
+  if (sc >= 65) return "A";
+  if (sc >= 55) return "B";
+  if (sc >= 45) return "C";
+  return "D";
+}
+function gradeClass(g) { return GRADE_CLASS[g] || "g-D"; }
 function fmtDate(ts) {
   if (!ts) return "";
   const d = new Date(ts * 1000);
