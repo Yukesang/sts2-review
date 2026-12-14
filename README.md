@@ -1,6 +1,6 @@
 # sts2-review · Slay the Spire 2 Replay Review
 
-> **Version v0.1.0** · [Releases](https://github.com/ZhuKean/sts2-review/releases) · [中文](./README.zh-CN.md)
+> **Version v0.1.0** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [中文](./README.zh-CN.md)
 
 Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick / event** decision in *Slay the Spire 2*: automatically reads your local game history, runs inference locally, and generates an interactive review dashboard (**Run Review / Stats / Card Preference**).
 
