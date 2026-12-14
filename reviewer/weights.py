@@ -20,7 +20,9 @@ RELEASE_API = "https://api.github.com/repos/YuuLuo/spirenet/releases/latest"
 
 
 def _proxy() -> str | None:
-    """代理：优先环境变量，其次 git 的 http.proxy 配置。"""
+    """代理：STS2_NO_PROXY 强制直连；否则环境变量优先，其次 git 的 http.proxy 配置。"""
+    if os.environ.get("STS2_NO_PROXY"):
+        return None
     for k in ("https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"):
         v = os.environ.get(k)
         if v:
@@ -45,12 +47,17 @@ def _opener() -> urllib.request.OpenerDirector:
 
 
 def list_release_assets() -> list[tuple[str, str, int]]:
-    """返回 [(文件名, 下载URL, 字节数)]，仅 .pt。"""
+    """返回 [(文件名, 下载URL, 字节数)]，仅 .pt。
+
+    用 API 的 asset `url`（api.github.com，国内可直连）而非 browser_download_url
+    （github.com，国内常被墙），配合 Accept: application/octet-stream 经 302 到 CDN，
+    因此无需代理、无需 token 也能下载。
+    """
     req = urllib.request.Request(RELEASE_API, headers={"User-Agent": "sts2-review"})
     with _opener().open(req, timeout=30) as r:
         data = json.loads(r.read().decode("utf-8"))
     return [
-        (a["name"], a["browser_download_url"], int(a["size"]))
+        (a["name"], a["url"], int(a["size"]))
         for a in data.get("assets", [])
         if a["name"].endswith(".pt")
     ]
@@ -82,7 +89,9 @@ def download_missing(target_dir: Path | None = None, *, only: list[str] | None =
         tmp = target / (name + ".part")
         print(f"  下载 {name}（{size / 1024 / 1024:.0f} MB）...")
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "sts2-review"})
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "sts2-review", "Accept": "application/octet-stream"}
+            )
             with op.open(req, timeout=180) as r, open(tmp, "wb") as f:
                 total_sz = int(r.headers.get("Content-Length", 0)) or size
                 done = 0
