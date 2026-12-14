@@ -1,74 +1,74 @@
-# sts2-review · 杀戮尖塔2 复盘系统
+# sts2-review · Slay the Spire 2 Replay Review
 
-> **版本 v0.1.0** · [Releases](https://github.com/ZhuKean/sts2-review/releases)
+> **Version v0.1.0** · [Releases](https://github.com/ZhuKean/sts2-review/releases) · [中文](./README.zh-CN.md)
 
-用 [SpireNet](https://github.com/YuuLuo/spirenet) AI 判断《杀戮尖塔2》里每一处**抓牌 / 事件**决策是否正确：自动读取本地游戏历史存档、本地推理，生成可交互复盘看板（**对局复盘 / 统计看板 / 卡牌偏好**）。
+Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick / event** decision in *Slay the Spire 2*: automatically reads your local game history, runs inference locally, and generates an interactive review dashboard (**Run Review / Stats / Card Preference**).
 
-## 截图
+## Screenshots
 
-**对局复盘**：单局卡片按 S / A / B / C / D 分级，点进去逐手看「你选了什么 vs AI 首选」。
+**Run Review**: each run is graded S / A / B / C / D; click into one to see, decision by decision, "what you picked vs the AI's #1 choice".
 
-![对局复盘](docs/screenshots/review.png)
+![Run Review](docs/screenshots/review.png)
 
-**统计看板**：全部历史对局的评分曲线与分布。
+**Stats**: score curve and distribution across all of your historical runs.
 
-![统计看板](docs/screenshots/stats.png)
+![Stats](docs/screenshots/stats.png)
 
-**卡牌偏好**：AI 抓取概率 vs 你的实际抓取率，找出「AI 想要但你不抓」的牌。
+**Card Preference**: AI pick probability vs your actual pick rate — spot "the cards the AI wants but you never take".
 
-![卡牌偏好](docs/screenshots/cards.png)
+![Card Preference](docs/screenshots/cards.png)
 
-## 特性
+## Features
 
-- **傻瓜式**：双击 `review.command`（macOS）/ `review.bat`（Windows），自动完成「扫描历史 → 增量推理 → 生成报告 → 打开看板」。
-- **自包含看板**：生成的 `data/report.html` 内嵌全部数据，双击即开，也可单独发给别人（无需数据文件、无需拖拽）。
-- **统计历史信息并支持局外复盘，不影响游戏体验**：只读取游戏保存的 `.run` 存档，事后离线分析，不注入游戏、不改变任何游戏行为。
-- **全版本历史覆盖**：从 v0.98.x 到 v0.115.x 的历史对局都能一并复盘（卡片 ID 跨版本稳定），换版本也不会丢老存档。
+- **Turnkey**: double-click `review.command` (macOS) / `review.bat` (Windows) to scan history → incremental inference → generate the report → open the dashboard.
+- **Self-contained dashboard**: the generated `data/report.html` embeds all data, opens with a double click, and can be shared as a single file (no data folder, no drag-and-drop).
+- **Out-of-game review, no impact on gameplay**: only reads the `.run` saves written by the game, analyzes offline afterwards, never injects into or changes the game.
+- **Full version coverage**: runs from v0.98.x through v0.115.x can all be reviewed together (card IDs are stable across versions), so old saves aren't lost after a game update.
 
-## 安装（一次）
+## Install (once)
 
-1. 安装《杀戮尖塔2》和 [SpireAdvisor](https://github.com/YuuLuo/spire-advisor)（它会自动搭好 Python + torch）。
-2. 双击 `install.command`（macOS）/ `install.bat`（Windows）—— **自动下载缺失的模型权重**（从 [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases)，6 个约 496MB，缺几个下几个）。
+1. Install *Slay the Spire 2* and [SpireAdvisor](https://github.com/YuuLuo/spire-advisor) (it sets up Python + torch for you).
+2. Double-click `install.command` (macOS) / `install.bat` (Windows) — **auto-downloads missing model weights** (from [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases), 6 files ~496 MB, only downloads what's missing).
 
-> 也可直接双击 `review.command`，首次运行发现缺权重时会自动下载。
-> 若网络访问 GitHub 需代理，会复用 git 的 `http.proxy` 配置（或 `https_proxy` 环境变量）。
-> **可以不影响原版游戏**：装好 SpireAdvisor、首次启用一次（让它的 Python / torch 环境就绪）后，就可以在游戏内 **设置 → Mods** 取消勾选 SpireAdvisor 把它关掉，正常玩原版。复盘工具不需要 mod 处于启用状态——它只读游戏存档、用已装好的环境和权重。
+> You can also just double-click `review.command`; missing weights are downloaded on the first run.
+> If accessing GitHub requires a proxy, it reuses git's `http.proxy` (or the `https_proxy` env var).
+> **No impact on the vanilla game**: after installing SpireAdvisor and enabling it once (so its Python/torch env is ready), you can disable it under in-game **Settings → Mods** and play normally. The review tool does not need the mod to be enabled — it only reads game saves and uses the already-installed env and weights.
 
-## 使用（每次）
+## Usage (every time)
 
-- macOS：双击 `review.command`
-- Windows：双击 `scripts\review.bat`
+- macOS: double-click `review.command`
+- Windows: double-click `scripts\review.bat`
 
-或命令行：
+Or from the command line:
 
 ```bash
-bash scripts/review.sh             # 增量：只处理新对局
-bash scripts/review.sh --force     # 忽略增量，全量重跑
-bash scripts/review.sh --limit 2   # 只跑最新 2 局（测试）
-bash scripts/review.sh --skip-infer  # 跳过推理，只重做后处理 + 报告
+bash scripts/review.sh             # incremental: only new runs
+bash scripts/review.sh --force     # ignore incremental, full re-run
+bash scripts/review.sh --limit 2   # only the 2 latest runs (test)
+bash scripts/review.sh --skip-infer  # skip inference, redo postprocess + report
 ```
 
-## 目录结构
+## Layout
 
 ```
-reviewer/     Python 流水线（.run → 决策点 → 推理 → 中文标签 → meta → 报告）
-viewer/       单文件看板（3 个 tab）
-scripts/      一键脚本 + 依赖检查（macOS / Windows）
-vocab/        词表 / 本地化（pinned v0.115.0）
-third_party/  vendored SpireAdvisor server 代码（MIT）
-data/         生成产物（gitignore）：runs.jsonl + reviews/ + meta.json + report.html
+reviewer/     Python pipeline (.run → decisions → inference → labels → meta → report)
+viewer/       single-file dashboard (3 tabs)
+scripts/      one-click scripts + dependency checks (macOS / Windows)
+vocab/        vocabulary / localization (pinned v0.115.0)
+third_party/  vendored SpireAdvisor server code (MIT)
+data/         generated output (gitignored): runs.jsonl + reviews/ + meta.json + report.html
 ```
 
-## 环境变量（可选覆盖）
+## Environment variables (optional overrides)
 
-`STS2_SAVES_DIR`（存档根目录）/ `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
+`STS2_SAVES_DIR` (save root) / `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
 
-## 许可证
+## License
 
-本项目代码：MIT。
+Project code: MIT.
 
-- 推理服务代码（`third_party/spire-advisor/`）：MIT © 2026 YuuLuo，来自 [YuuLuo/spire-advisor](https://github.com/YuuLuo/spire-advisor)。
-- SpireNet 模型权重：见 [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet)，运行时从 Releases 下载，**不入库**。
-- 中文卡名 / 事件译名（`vocab/fair-localization-zhs.json`）：版权归 Mega Crit Games，仅供学习研究使用。
+- Inference server code (`third_party/spire-advisor/`): MIT © 2026 YuuLuo, from [YuuLuo/spire-advisor](https://github.com/YuuLuo/spire-advisor).
+- SpireNet model weights: see [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet); downloaded from Releases at runtime, **not in this repo**.
+- Chinese card/event names (`vocab/fair-localization-zhs.json`): © Mega Crit Games, for study/research only.
 
-详见 [docs/PLAN.md](docs/PLAN.md)。
+See [docs/PLAN.md](docs/PLAN.md).

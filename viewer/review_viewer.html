@@ -179,11 +179,12 @@
 </head>
 <body>
 <header>
-  <h1>杀戮尖塔2 复盘</h1>
+  <h1 id="app-title">杀戮尖塔2 复盘</h1>
   <button id="pick">📂 打开数据目录</button>
   <button id="demo" class="demo-hint">载入样例（测试用）</button>
+  <button id="lang" class="demo-hint">EN</button>
   <div class="spacer"></div>
-  <label>平局阈值 logit <input id="threshold" type="number" value="1.0" step="0.5"></label>
+  <label><span id="th-label">平局阈值 logit</span> <input id="threshold" type="number" value="1.0" step="0.5"></label>
   <span id="status">未载入</span>
 </header>
 <nav id="tabs">
@@ -194,8 +195,8 @@
 <div id="runs"></div>
 <div id="drop" class="hint">把 data 文件夹拖到这里</div>
 <main id="main">
-  <aside id="decisions"><div class="empty">先选择一个对局</div></aside>
-  <section id="detail"><div class="empty">← 从左侧选择决策点查看</div></section>
+  <aside id="decisions"><div class="empty" id="decisions-empty">先选择一个对局</div></aside>
+  <section id="detail"><div class="empty" id="detail-empty">← 从左侧选择决策点查看</div></section>
 </main>
 
 <script>
@@ -207,6 +208,70 @@ let currentRunId = null;
 let currentIdx = -1;
 
 const $ = s => document.querySelector(s);
+
+let LANG = (typeof localStorage !== "undefined" && localStorage.getItem("sts2-lang")) || "zh";
+function pick(zh, en){ return LANG === "en" && en != null && en !== "" ? en : zh; }
+const I18N = {
+  zh: {
+    title:"杀戮尖塔2 复盘", pick:"📂 打开数据目录", demo:"载入样例（测试用）", threshold:"平局阈值 logit",
+    status_none:"未载入", status_loaded:"已载入 {n} 个对局", status_missing_meta:" · ⚠ 缺 meta.json（卡牌名/tooltip 不可用，请确认拖入的文件夹含 meta.json）",
+    tab_review:"对局复盘", tab_stats:"统计看板", tab_cards:"卡牌偏好", drop:"把 data 文件夹拖到这里",
+    ver:"版本", char:"角色", all:"全部", hide_short:"隐藏 <5 决策点", runs_unit:"局", expand:"▸ 展开历史对局", collapse:"▾ 折叠",
+    unknown:"未知", decisions_unit:"个决策点", score:"评分", decisions:"决策点", match:"一致", close:"接近", miss:"分歧", na:"未记",
+    floor_unit:"层", kind_card:"抓牌", kind_event:"事件", you_picked:"你选了", ai_top:"AI 首选", rel_best:"相对最优", no_decisions:"该对局暂无决策点",
+    pick_first:"先选择一个对局", pick_hint:"← 从左侧选择决策点查看",
+    vmatch:"你和 AI 选了一样的「{p}」", vclose:"你选了「{p}」，与 AI 首选差距很小（Δ{d}）", vmiss:"你选了「{p}」，AI 首选「{a}」（Δ{d}）", vna:"本条是最后决策，未记录你的选择",
+    sub_line:"第 {f} 层 · 第 {a} 幕 · 胜率预测 {p}%", state:"当时状态", hp:"血量", gold:"金币", asc:"进阶",
+    deck_n:"卡组（{n} 张）", relics:"遗物", potions:"药水", none:"无", prev:"← 上一手", next:"下一手 →",
+    chart_curve:"评分曲线 · 按时间（每局一个点，同角色连线）", chart_dist:"评分分布 · 按角色（箱线图）", no_data:"无数据（可能决策数均 < 5）",
+    all_versions:"全部版本", sort:"排序", min_offers:"最少提供", search_cards:"搜索卡名",
+    sort_ai:"AI 概率", sort_diff:"偏差（我−AI）", sort_mine:"我抓率", sort_offers:"提供次数",
+    th_card:"卡牌", th_offers:"提供", th_ai:"AI 概率", th_me:"我抓", th_diff:"差",
+    card_sub:"{n} 个抓牌决策 · {t} 张卡（提供 ≥ {m} 次）", showing_top:"仅显示前 {n}", few_samples:"·样本少", no_matching:"没有符合条件的数据",
+    leg_ai:"AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）", leg_me:"我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）", leg_diff:"差 = 我 − AI（百分点）",
+    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过"
+  },
+  en: {
+    title:"Slay the Spire 2 Review", pick:"📂 Open data folder", demo:"Load sample (test)", threshold:"Tie threshold logit",
+    status_none:"Not loaded", status_loaded:"Loaded {n} runs", status_missing_meta:" · ⚠ missing meta.json (card names/tooltips unavailable)",
+    tab_review:"Run Review", tab_stats:"Stats", tab_cards:"Card Preference", drop:"Drop the data folder here",
+    ver:"Version", char:"Character", all:"All", hide_short:"Hide <5 decisions", runs_unit:"runs", expand:"▸ Expand history", collapse:"▾ Collapse",
+    unknown:"Unknown", decisions_unit:"decisions", score:"Score", decisions:"Decisions", match:"Match", close:"Close", miss:"Miss", na:"N/A",
+    floor_unit:"fl.", kind_card:"Pick", kind_event:"Event", you_picked:"You picked", ai_top:"AI top", rel_best:"of best", no_decisions:"No decisions in this run",
+    pick_first:"Pick a run first", pick_hint:"← pick a decision on the left to view",
+    vmatch:"You and the AI both picked {p}", vclose:"You picked {p} — very close to the AI's top (Δ{d})", vmiss:"You picked {p}, the AI's top was {a} (Δ{d})", vna:"Last decision — your pick was not recorded",
+    sub_line:"Floor {f} · Act {a} · predicted win {p}%", state:"State", hp:"HP", gold:"Gold", asc:"Asc.",
+    deck_n:"Deck ({n} cards)", relics:"Relics", potions:"Potions", none:"None", prev:"← Prev", next:"Next →",
+    chart_curve:"Score curve · over time (one dot per run)", chart_dist:"Score distribution · by character (box plot)", no_data:"No data (all runs may have < 5 decisions)",
+    all_versions:"All versions", sort:"Sort", min_offers:"Min offers", search_cards:"Search cards",
+    sort_ai:"AI prob", sort_diff:"Diff (me−AI)", sort_mine:"My rate", sort_offers:"Offers",
+    th_card:"Card", th_offers:"Offers", th_ai:"AI prob", th_me:"Me", th_diff:"Diff",
+    card_sub:"{n} pick decisions · {t} cards (offers ≥ {m})", showing_top:"showing top {n}", few_samples:"·few samples", no_matching:"No matching data",
+    leg_ai:"AI prob = confidence-weighted mean model prob (weight = top−2nd)", leg_me:"Me = weighted pick rate + Beta smoothing (α=3 toward char mean)", leg_diff:"Diff = me − AI (pp)",
+    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip"
+  }
+};
+function t(k, vars){
+  let str = (I18N[LANG] && I18N[LANG][k]) || (I18N.zh && I18N.zh[k]) || k;
+  if (vars) for (const x in vars) str = str.split("{"+x+"}").join(vars[x]);
+  return str;
+}
+function chName(r){ return pick(r.character, r.character_en) || t("unknown"); }
+function applyLang(){
+  const setTxt = (id, key) => { const e = document.getElementById(id); if (e) e.textContent = t(key); };
+  setTxt("app-title","title"); setTxt("pick","pick"); setTxt("demo","demo"); setTxt("th-label","threshold");
+  setTxt("tab-review","tab_review"); setTxt("tab-stats","tab_stats"); setTxt("tab-cards","tab_cards");
+  setTxt("drop","drop"); setTxt("chart-title-curve","chart_curve"); setTxt("chart-title-dist","chart_dist");
+  setTxt("decisions-empty","pick_first"); setTxt("detail-empty","pick_hint");
+  versionFilter=""; charFilter=""; selectedChars=null; cardChars=null; statsVersion=""; cardVersion=""; _cardModel={};
+  $("#status").textContent = runs.length ? t("status_loaded",{n:runs.length}) : t("status_none");
+  $("#lang").textContent = LANG === "zh" ? "EN" : "中";
+  renderRuns();
+  if (currentRunId){ renderDecisions(); if (currentIdx >= 0) showDecision(currentIdx); }
+  if (document.getElementById("tab-stats") && document.getElementById("tab-stats").classList.contains("active")) renderStats();
+  if (document.getElementById("tab-cards") && document.getElementById("tab-cards").classList.contains("active")) renderCards();
+}
+
 
 // ---------- 文件读取 ----------
 async function readAllFiles(dirHandle, prefix="") {
@@ -246,7 +311,7 @@ function buildRuns(texts) {
     const lines = parseJsonl(text);
     const meta = lines.find(l => l.type === "run_meta");
     const decisions = lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq);
-    out.push({ run_id: m.run_id, character: meta?.character, ascension: meta?.ascension,
+    out.push({ run_id: m.run_id, character: meta?.character, character_en: meta?.character_en, ascension: meta?.ascension,
                model: meta?.model, game_version: m.game_version || meta?.game_version || null,
                meta, decisions });
   }
@@ -255,7 +320,7 @@ function buildRuns(texts) {
     const lines = parseJsonl(texts[path]);
     const meta = lines.find(l => l.type === "run_meta");
     const decisions = lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq);
-    out.push({ run_id: meta?.run_id || path, character: meta?.character, ascension: meta?.ascension,
+    out.push({ run_id: meta?.run_id || path, character: meta?.character, character_en: meta?.character_en, ascension: meta?.ascension,
                model: meta?.model, game_version: meta?.game_version || null, meta, decisions });
   }
   runs = out.sort((a,b) => (b.meta?.start_time || 0) - (a.meta?.start_time || 0));
@@ -263,7 +328,7 @@ function buildRuns(texts) {
   $("#drop").style.display = "none";   // 载入数据后隐藏拖拽提示
   cardChars = null;   // 重新载入后角色集合可能变化，重置为全选
   _cardModel = {};    // 清掉按版本缓存的统计/拟合结果
-  $("#status").textContent = `已载入 ${runs.length} 个对局` + (META ? "" : " · ⚠ 缺 meta.json（卡牌名/tooltip 不可用，请确认拖入的文件夹含 meta.json）");
+  $("#status").textContent = t("status_loaded", {n: runs.length}) + (META ? "" : t("status_missing_meta"));
   renderRuns();
   const firstVisible = runs.find(r => !hideShort || r.decisions.length >= 5) || runs[0];
   if (firstVisible) selectRun(firstVisible.run_id);
@@ -274,14 +339,14 @@ function buildRuns(texts) {
 }
 
 // ---------- 渲染 ----------
-const KIND_LABEL = { card_reward: "抓牌", event: "事件" };
+const KIND_LABEL = () => ({ card_reward: t("kind_card"), event: t("kind_event") });
 function verdict(d, threshold) {
   if (d.player_pick_id == null) return "na";
   if (d.player_pick_id === d.ai_pick_id) return "match";
   if (Math.abs(d.player_delta_logit ?? 0) < threshold) return "close";
   return "miss";
 }
-const VERDICT = { match:["一致","match"], close:["接近","close"], miss:["分歧","miss"], na:["未记","na"] };
+const VERDICT = () => ({ match:[t("match"),"match"], close:[t("close"),"close"], miss:[t("miss"),"miss"], na:[t("na"),"na"] });
 
 let versionFilter = "";
 let charFilter = "";
@@ -292,22 +357,22 @@ let dataLoaded = false;  // 是否已载入数据（载入后隐藏拖拽提示�
 function renderRuns() {
   // 按时间倒序：最新一局在前
   const sorted = [...runs].sort((a,b) => (b.meta?.start_time || 0) - (a.meta?.start_time || 0));
-  const versions = [...new Set(runs.map(r => r.game_version || "未知"))].sort();
-  const chars = [...new Set(runs.map(r => r.character || "未知"))].sort();
+  const versions = [...new Set(runs.map(r => r.game_version || t("unknown")))].sort();
+  const chars = [...new Set(runs.map(r => chName(r)))].sort();
   $("#runs").innerHTML = `<div id="vfilter">
-    <span>版本</span>
+    <span>${t("ver")}</span>
     <select id="versionSelect">
-      <option value="">全部</option>
+      <option value="">${t("all")}</option>
       ${versions.map(v => `<option value="${v}" ${v===versionFilter?'selected':''}>${v}</option>`).join("")}
     </select>
-    <span>角色</span>
+    <span>${t("char")}</span>
     <select id="charSelect">
-      <option value="">全部</option>
+      <option value="">${t("all")}</option>
       ${chars.map(c => `<option value="${c}" ${c===charFilter?'selected':''}>${c}</option>`).join("")}
     </select>
-    <label class="hide-short"><input type="checkbox" id="hideShort" ${hideShort ? "checked" : ""}> 隐藏 &lt;5 决策点</label>
-    <span class="vcount">${runs.length} 局</span>
-    <span class="collapseToggle" onclick="toggleRuns()">${runsCollapsed ? '▸ 展开历史对局' : '▾ 折叠'}</span>
+    <label class="hide-short"><input type="checkbox" id="hideShort" ${hideShort ? "checked" : ""}> ${t("hide_short")}</label>
+    <span class="vcount">${runs.length} ${t("runs_unit")}</span>
+    <span class="collapseToggle" onclick="toggleRuns()">${runsCollapsed ? '${t("expand")}' : '${t("collapse")}'}</span>
   </div>`;
   $("#versionSelect").onchange = e => { versionFilter = e.target.value; renderRuns(); };
   $("#charSelect").onchange = e => { charFilter = e.target.value; renderRuns(); };
@@ -318,8 +383,8 @@ function renderRuns() {
     const sc = runScore(r.decisions);
     const g = grade(sc);
     el.innerHTML = `<div class="rc-main">
-        <div class="rc-title">${r.character || "未知"} · A${r.ascension ?? "?"}</div>
-        <div class="rc-sub">${r.game_version || "未知"} · ${r.decisions.length} 个决策点</div>
+        <div class="rc-title">${chName(r)} · A${r.ascension ?? "?"}</div>
+        <div class="rc-sub">${r.game_version || t("unknown")} · ${r.decisions.length} ${t("decisions_unit")}</div>
       </div>
       <div class="rc-grade ${gradeClass(g)}">${g === "?" ? "—" : g}</div>`;
     el.onclick = onClick;
@@ -328,28 +393,28 @@ function renderRuns() {
   if (runsCollapsed) {
     // 折叠：渲染一行（随容器宽度自适应，放不下的截断）；点卡片选中，点「展开历史对局」看全部
     const list = sorted.filter(r =>
-      (!versionFilter || (r.game_version || "未知") === versionFilter) &&
-      (!charFilter || (r.character || "未知") === charFilter) &&
+      (!versionFilter || (r.game_version || t("unknown")) === versionFilter) &&
+      (!charFilter || (chName(r)) === charFilter) &&
       (!hideShort || r.decisions.length >= 5));
     const box = $("#runs");
     const cw = box.clientWidth || 1200;
     const cap = Math.max(1, Math.floor((cw - 36 + 10) / 210)) + 2;  // 一行大致能放几个（卡片 min-width 200）
     for (const r of list.slice(0, cap)) box.appendChild(makeCard(r, () => selectRun(r.run_id)));
     trimToOneRow(box);
-    if (versionFilter || charFilter || hideShort) $("#runs .vcount").textContent = `${list.length}/${runs.length} 局`;
+    if (versionFilter || charFilter || hideShort) $("#runs .vcount").textContent = `${list.length}/${runs.length} ${t("runs_unit")}`;
     return;
   }
   let shown = 0;
   for (const r of sorted) {
-    const v = r.game_version || "未知";
-    const c = r.character || "未知";
+    const v = r.game_version || t("unknown");
+    const c = chName(r);
     if (versionFilter && v !== versionFilter) continue;
     if (charFilter && c !== charFilter) continue;
     if (hideShort && r.decisions.length < 5) continue;
     shown++;
     $("#runs").appendChild(makeCard(r, () => selectRun(r.run_id)));
   }
-  if (versionFilter || charFilter || hideShort) $("#runs .vcount").textContent = `${shown}/${runs.length} 局`;
+  if (versionFilter || charFilter || hideShort) $("#runs .vcount").textContent = `${shown}/${runs.length} ${t("runs_unit")}`;
 }
 function toggleRuns() { runsCollapsed = !runsCollapsed; renderRuns(); }
 // 只保留第一行卡片：按实际换行位置截断（容器宽度变化时自适应）
@@ -369,7 +434,7 @@ function selectRun(runId) {
   renderRuns();
   renderDecisions();
   if (getRun(runId).decisions.length) showDecision(0);
-  else $("#detail").innerHTML = `<div class="empty">该对局暂无决策点</div>`;
+  else $("#detail").innerHTML = `<div class="empty">${t("no_decisions")}</div>`;
 }
 function getRun(id) { return runs.find(r => r.run_id === id); }
 
@@ -383,21 +448,21 @@ function renderDecisions() {
   const sc = runScore(r.decisions);
   const g = grade(sc);
   box.innerHTML = `<div id="summary">
-    <span class="run-score">评分 ${sc == null ? "—" : sc.toFixed(1)} <span class="grade-chip ${gradeClass(g)}">${g === "?" ? "" : g}</span></span>
-    <span>决策点 <b>${r.decisions.length}</b></span>
-    <span>一致 <b style="color:var(--match)">${counts.match}</b></span>
-    <span>接近 <b style="color:var(--close)">${counts.close}</b></span>
-    <span>分歧 <b style="color:var(--miss)">${counts.miss}</b></span>
-    ${counts.na ? `<span>未记 <b>${counts.na}</b></span>` : ""}
+    <span class="run-score">${t("score")} ${sc == null ? "—" : sc.toFixed(1)} <span class="grade-chip ${gradeClass(g)}">${g === "?" ? "" : g}</span></span>
+    <span>${t("decisions")} <b>${r.decisions.length}</b></span>
+    <span>${t("match")} <b style="color:var(--match)">${counts.match}</b></span>
+    <span>${t("close")} <b style="color:var(--close)">${counts.close}</b></span>
+    <span>${t("miss")} <b style="color:var(--miss)">${counts.miss}</b></span>
+    ${counts.na ? `<span>${t("na")} <b>${counts.na}</b></span>` : ""}
   </div>`;
   r.decisions.forEach((d, i) => {
     const v = verdict(d, th);
-    const [txt, cls] = VERDICT[v];
+    const [txt, cls] = VERDICT()[v];
     const el = document.createElement("div");
     el.className = "d-item" + (i === currentIdx ? " active" : "");
     el.innerHTML = `<span class="seq">#${d.seq}</span>
-      <span class="kind ${d.decision_kind}">${KIND_LABEL[d.decision_kind] || d.decision_kind}</span>
-      <span class="floor">${d.floor} 层</span>
+      <span class="kind ${d.decision_kind}">${KIND_LABEL()[d.decision_kind] || d.decision_kind}</span>
+      <span class="floor">${d.floor} ${t("floor_unit")}</span>
       <span class="badge ${cls}">${txt}</span>`;
     el.onclick = () => showDecision(i);
     box.appendChild(el);
@@ -421,7 +486,7 @@ function _metaOf(raw) {
 function _label(raw) {
   const m = _metaOf(raw);
   if (!m) return _identOf(raw);
-  return typeof m === "string" ? m : (m.name || _identOf(raw));
+  return typeof m === "string" ? m : (pick(m.name, m.name_en) || _identOf(raw));
 }
 function _fillVars(text, vars) {
   if (!text) return "";
@@ -454,19 +519,19 @@ function showDecision(idx) {
   currentVars = d.event_vars || {};
   const th = parseFloat($("#threshold").value) || 1.0;
   const v = verdict(d, th);
-  const [vtxt, vcls] = VERDICT[v];
+  const [vtxt, vcls] = VERDICT()[v];
 
   const cands = [...d.candidates].sort((a,b)=>b.prob-a.prob);
   const candHtml = cands.map(c => {
     const isAI = c.row === (d.candidates.find(x=>x.id===d.ai_pick_id)?.row);
     const isPl = c.id === d.player_pick_id;
-    const tag = isPl ? "你选了" : (isAI ? "AI 首选" : "");
+    const tag = isPl ? t("you_picked") : (isAI ? t("ai_top") : "");
     const cid = _ttInfo(c.id) ? ` data-tt="${String(c.id).replace(/"/g,'&quot;')}"` : "";
     return `<div class="cand ${isAI?'ai':''} ${isPl?'player':''}"${cid}>
       ${tag ? `<span class="tag">${tag}</span>` : ""}
-      <div class="name">${c.label}</div>
+      <div class="name">${pick(c.label, c.label_en)}</div>
       <div class="prob">${(c.prob*100).toFixed(1)}%</div>
-      <div class="dl">Δ${c.delta_logit.toFixed(2)} · 相对最优 ${(Math.exp(c.delta_logit)*100).toFixed(1)}%</div>
+      <div class="dl">Δ${c.delta_logit.toFixed(2)} · ${t("rel_best")} ${(Math.exp(c.delta_logit)*100).toFixed(1)}%</div>
     </div>`;
   }).join("");
 
@@ -477,45 +542,45 @@ function showDecision(idx) {
   const labelOf = (id) => {
     if (id == null) return "—";
     const c = (d.candidates || []).find(x => x.id === id);
-    return c ? c.label : _label(id);
+    return c ? pick(c.label, c.label_en) : _label(id);
   };
   const verdictHtml = {
-    match: `你和 AI 选了一样的「${labelOf(d.player_pick_id)}」`,
-    close: `你选了「${labelOf(d.player_pick_id)}」，与 AI 首选差距很小（Δ${playerDelta}）`,
-    miss: `你选了「${labelOf(d.player_pick_id)}」，AI 首选「${labelOf(d.ai_pick_id)}」（Δ${playerDelta}）`,
-    na: "本条是最后决策，未记录你的选择",
+    match: t("vmatch", {p: labelOf(d.player_pick_id)}),
+    close: t("vclose", {p: labelOf(d.player_pick_id), d: playerDelta}),
+    miss: t("vmiss", {p: labelOf(d.player_pick_id), a: labelOf(d.ai_pick_id), d: playerDelta}),
+    na: t("vna"),
   }[v];
 
   $("#detail").innerHTML = `
-    <h2>#${d.seq} · ${KIND_LABEL[d.decision_kind] || d.decision_kind}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
-    <div class="sub">第 ${d.floor} 层 · 第 ${d.act+1} 幕 · 胜率预测 ${(d.state_pwin*100).toFixed(1)}%</div>
+    <h2>#${d.seq} · ${KIND_LABEL()[d.decision_kind] || d.decision_kind}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
+    <div class="sub">${t("sub_line", {f: d.floor, a: d.act+1, p: (d.state_pwin*100).toFixed(1)})}</div>
     <div class="verdict ${vcls}">${verdictHtml}</div>
     <div class="cards">${candHtml}</div>
     <div class="ctx">
-      <h3>当时状态</h3>
+      <h3>${t("state")}</h3>
       <div class="statline">
-        <span>血量 <b>${ctx.hp}/${ctx.max_hp}</b></span>
-        <span>金币 <b>${ctx.gold}</b></span>
-        <span>进阶 <b>A${ctx.ascension ?? r.ascension ?? "?"}</b></span>
+        <span>${t("hp")} <b>${ctx.hp}/${ctx.max_hp}</b></span>
+        <span>${t("gold")} <b>${ctx.gold}</b></span>
+        <span>${t("asc")} <b>A${ctx.ascension ?? r.ascension ?? "?"}</b></span>
       </div>
-      <h3>卡组（${(ctx.deck||[]).length} 张）</h3>
+      <h3>${t("deck_n", {n: (ctx.deck||[]).length})}</h3>
       <div class="chips">${chips(ctx.deck)}</div>
-      <h3>遗物</h3>
+      <h3>${t("relics")}</h3>
       <div class="chips">${chips(ctx.relics)}</div>
-      <h3>药水</h3>
-      <div class="chips">${ctx.potions?.length ? chips(ctx.potions) : '<span class="chip" style="color:var(--muted)">无</span>'}</div>
+      <h3>${t("potions")}</h3>
+      <div class="chips">${ctx.potions?.length ? chips(ctx.potions) : '<span class="chip" style="color:var(--muted)">${t("none")}</span>'}</div>
     </div>
     <div class="nav">
-      <button ${idx===0?'disabled':''} onclick="showDecision(${idx-1})">← 上一手</button>
+      <button ${idx===0?'disabled':''} onclick="showDecision(${idx-1})">${t("prev")}</button>
       <span class="pos">${idx+1} / ${r.decisions.length}</span>
-      <button ${idx>=r.decisions.length-1?'disabled':''} onclick="showDecision(${idx+1})">下一手 →</button>
+      <button ${idx>=r.decisions.length-1?'disabled':''} onclick="showDecision(${idx+1})">${t("next")}</button>
     </div>`;
 }
 
 
 
 // ---- 统计看板 ----
-const CHAR_COLORS = { "铁甲战士":"#e05c5c", "静默猎手":"#4dbd6d", "故障机器人":"#4da3ff", "储君":"#b07bff", "亡灵契约师":"#e5a93c", "愚者":"#3cc7b8" };
+const CHAR_COLORS = { "铁甲战士":"#e05c5c", "The Ironclad":"#e05c5c", "静默猎手":"#4dbd6d", "The Silent":"#4dbd6d", "故障机器人":"#4da3ff", "The Defect":"#4da3ff", "储君":"#b07bff", "The Regent":"#b07bff", "亡灵契约师":"#e5a93c", "The Necrobinder":"#e5a93c", "愚者":"#3cc7b8", "The Fool":"#3cc7b8" };
 let selectedChars = null;   // null = 全选
 let statsVersion = "";      // 空 = 全部版本
 
@@ -566,24 +631,24 @@ function fmtDate(ts) {
 function renderStats() {
   // 过滤：决策数 >= 5
   const valid = runs.filter(r => r.decisions.length >= 5);
-  const filtered = statsVersion ? valid.filter(r => (r.game_version||"未知") === statsVersion) : valid;
+  const filtered = statsVersion ? valid.filter(r => (r.game_version||t("unknown")) === statsVersion) : valid;
   // 版本下拉
-  const versions = [...new Set(valid.map(r => r.game_version || "未知"))].sort();
-  const chars = [...new Set(valid.map(r => r.character || "未知"))].sort();
+  const versions = [...new Set(valid.map(r => r.game_version || t("unknown")))].sort();
+  const chars = [...new Set(valid.map(r => chName(r)))].sort();
   if (selectedChars === null) selectedChars = new Set(chars);
   // 角色选择条
   $("#charBar").innerHTML = `
-    <span class="cs cs-all" onclick="resetAllChars()">全部</span>
+    <span class="cs cs-all" onclick="resetAllChars()">${t("all")}</span>
     ${chars.map(c => `<span class="cs ${selectedChars.has(c) ? '' : 'off'}" data-c="${c}" onclick="toggleChar('${c}')"><span class="dot" style="background:${CHAR_COLORS[c]||'#888'}"></span>${c}</span>`).join("")}
     <span class="sp"></span>
     <select id="statsVersion" onchange="statsVersion=this.value;renderStats()">
-      <option value="">全部版本</option>
+      <option value="">${t("all_versions")}</option>
       ${versions.map(v => `<option value="${v}" ${v===statsVersion?'selected':''}>${v}</option>`).join("")}
     </select>`;
   // 按角色分组（只保留选中的），按时间排序，算分
   const byChar = {};
   for (const r of filtered) {
-    const c = r.character || "未知";
+    const c = chName(r);
     if (!selectedChars.has(c)) continue;
     const sc = runScore(r.decisions);
     const ts = r.meta && r.meta.start_time;
@@ -596,7 +661,7 @@ function renderStats() {
 }
 function resetAllChars() { selectedChars = null; renderStats(); }
 function toggleChar(c) {
-  const all = [...new Set(runs.map(r => r.character || "未知"))];
+  const all = [...new Set(runs.map(r => chName(r)))];
   let cur = selectedChars === null ? new Set(all) : new Set(selectedChars);
   if (cur.has(c)) {
     // 已选中：若仅此一个 → 取消（全不选）；否则单选它（隔离到该角色）
@@ -627,7 +692,7 @@ function renderScoreCurve(byChar) {
   // 全局按时间排序，分配局序号（x 轴用局数，非时间缩放）
   const all = [];
   for (const c in byChar) for (const p of byChar[c]) all.push(p);
-  if (!all.length) { $("#scoreChart").innerHTML = '<div class="empty">无数据（可能决策数均 < 5）</div>'; return; }
+  if (!all.length) { $("#scoreChart").innerHTML = '<div class="empty">${t("no_data")}</div>'; return; }
   all.sort((a,b) => a.ts - b.ts);
   all.forEach((p, i) => p.idx = i);
   const N = all.length;
@@ -713,8 +778,8 @@ function buildCardModel() {
   if (_cardModel[cacheKey]) return _cardModel[cacheKey];
   const per = {};   // char -> {decs, nDec}
   for (const r of runs) {
-    const ch = r.character || "未知";
-    const ver = r.game_version || "未知";
+    const ch = chName(r);
+    const ver = r.game_version || t("unknown");
     if (cardVersion && ver !== cardVersion) continue;
     const p = per[ch] = per[ch] || { decs: [], nDec: 0 };
     for (const d of r.decisions) {
@@ -727,7 +792,7 @@ function buildCardModel() {
         const isSkip = c.id === "SKIP";
         ids.push(isSkip ? "__SKIP__" : c.id);
         probs.push(Math.max(0, c.prob || 0));
-        labels.push(isSkip ? "跳过" : (c.label || c.id));
+        labels.push(isSkip ? t("skip") : (pick(c.label, c.label_en) || c.id));
         if (c.id === d.player_pick_id) meIdx = ids.length - 1;
       }
       let s = 0;
@@ -768,28 +833,28 @@ function buildCardModel() {
 }
 
 function renderCards() {
-  const chars = [...new Set(runs.map(r => r.character || "未知"))];
-  const versions = [...new Set(runs.map(r => r.game_version || "未知"))].sort();
+  const chars = [...new Set(runs.map(r => chName(r)))];
+  const versions = [...new Set(runs.map(r => r.game_version || t("unknown")))].sort();
   if (cardChars === null) cardChars = new Set(chars);
   $("#cardBar").innerHTML = `
-    <span class="cs cs-all" onclick="resetCardChars()">全部</span>
-    ${chars.map(c => `<span class="cs ${cardChars.has(c) ? '' : 'off'}" title="单击只看该角色 · Shift/⌘ 单击多选" onclick="toggleCardChar(event,'${c}')"><span class="dot" style="background:${CHAR_COLORS[c]||'#888'}"></span>${c}</span>`).join("")}
+    <span class="cs cs-all" onclick="resetCardChars()">${t("all")}</span>
+    ${chars.map(c => `<span class="cs ${cardChars.has(c) ? '' : 'off'}" title="${t('multi_hint')}" onclick="toggleCardChar(event,'${c}')"><span class="dot" style="background:${CHAR_COLORS[c]||'#888'}"></span>${c}</span>`).join("")}
     <span class="sp"></span>
-    <span class="lbl">版本</span>
+    <span class="lbl">${t("ver")}</span>
     <select onchange="cardVersion=this.value;renderCardTables()">
-      <option value="">全部版本</option>
+      <option value="">${t("all_versions")}</option>
       ${versions.map(v => `<option value="${v}" ${v===cardVersion?'selected':''}>${v}</option>`).join("")}
     </select>
-    <span class="lbl">排序</span>
+    <span class="lbl">${t("sort")}</span>
     <select onchange="cardSort=this.value;renderCardTables()">
-      <option value="ai" ${cardSort==='ai'?'selected':''}>AI 概率</option>
-      <option value="diff" ${cardSort==='diff'?'selected':''}>偏差（我−AI）</option>
-      <option value="mine" ${cardSort==='mine'?'selected':''}>我抓率</option>
-      <option value="offers" ${cardSort==='offers'?'selected':''}>提供次数</option>
+      <option value="ai" ${cardSort==='ai'?'selected':''}>${t("sort_ai")}</option>
+      <option value="diff" ${cardSort==='diff'?'selected':''}>${t("sort_diff")}</option>
+      <option value="mine" ${cardSort==='mine'?'selected':''}>${t("sort_mine")}</option>
+      <option value="offers" ${cardSort==='offers'?'selected':''}>${t("sort_offers")}</option>
     </select>
-    <span class="lbl">最少提供</span>
+    <span class="lbl">${t("min_offers")}</span>
     <input type="number" min="1" step="1" value="${cardMin}" onchange="cardMin=Math.max(1,+this.value||1);renderCardTables()">
-    <input type="text" placeholder="搜索卡名" value="${(cardQuery||'').replace(/"/g,'&quot;')}" oninput="cardQuery=this.value;renderCardTables()">
+    <input type="text" placeholder="${t("search_cards")}" value="${(cardQuery||'').replace(/"/g,'&quot;')}" oninput="cardQuery=this.value;renderCardTables()">
   `;
   renderCardTables();
 }
@@ -823,7 +888,7 @@ function renderCardTables() {
       const cls = dd > 2 ? "pos" : dd < -2 ? "neg" : "dim";
       const tip = x.id !== "__SKIP__" && _ttInfo(x.id) ? ` data-tt="${String(x.id).replace(/"/g,'&quot;')}"` : "";
       return `<tr>
-        <td class="name"${tip}>${x.label}${x.offers < 3 ? ' <span class="dim">·样本少</span>' : ""}</td>
+        <td class="name"${tip}>${x.label}${x.offers < 3 ? ' <span class="dim">${t("few_samples")}</span>' : ""}</td>
         <td class="num">${x.offers}</td>
         <td class="num">${aiPct.toFixed(0)}%</td>
         <td class="num">${myPct.toFixed(0)}%</td>
@@ -835,26 +900,26 @@ function renderCardTables() {
       </tr>`;
     }).join("");
     boxes.push(`<div class="cbox">
-      <h3>${ch}<span class="sub">${M.nDec || 0} 个抓牌决策 · ${total} 张卡（提供 ≥ ${cardMin} 次）${total > CARD_MAXROWS ? ` · 仅显示前 ${CARD_MAXROWS}` : ""}</span></h3>
+      <h3>${ch}<span class="sub">${t("card_sub", {n: M.nDec || 0, t: total, m: cardMin})}${total > CARD_MAXROWS ? ` · ${t("showing_top", {n: CARD_MAXROWS})}` : ""}</span></h3>
       <table>
         <thead><tr>
-          <th class="name">卡牌</th><th>提供</th><th>AI 概率</th><th>我抓</th><th>差</th><th class="barw"></th>
+          <th class="name">${t("th_card")}</th><th>${t("th_offers")}</th><th>${t("th_ai")}</th><th>${t("th_me")}</th><th>${t("th_diff")}</th><th class="barw"></th>
         </tr></thead>
         <tbody>${trs}</tbody>
       </table>
       <div class="legend2">
-        <span><span class="dot" style="background:var(--accent)"></span>AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）</span>
-        <span><span class="dot" style="background:var(--match)"></span>我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）</span>
-        <span>差 = 我 − AI（百分点）</span>
+        <span><span class="dot" style="background:var(--accent)"></span>${t("leg_ai")}</span>
+        <span><span class="dot" style="background:var(--match)"></span>${t("leg_me")}</span>
+        <span>${t("leg_diff")}</span>
       </div>
     </div>`);
   }
-  $("#cardsTable").innerHTML = boxes.length ? boxes.join("") : `<div class="empty">没有符合条件的数据</div>`;
+  $("#cardsTable").innerHTML = boxes.length ? boxes.join("") : `<div class="empty">${t("no_matching")}</div>`;
 }
 
 function resetCardChars() { cardChars = null; renderCards(); }
 function toggleCardChar(ev, c) {
-  const all = [...new Set(runs.map(r => r.character || "未知"))];
+  const all = [...new Set(runs.map(r => chName(r)))];
   const multi = !!(ev && (ev.shiftKey || ev.metaKey || ev.ctrlKey));
   let cur = cardChars === null ? new Set(all) : new Set(cardChars);
   if (multi) {
@@ -873,9 +938,9 @@ function toggleCardChar(ev, c) {
 // ---------- 卡牌悬停 tooltip ----------
 function showTip(el, c) {
   const t = $("#tip");
-  t.innerHTML = `<div class="t-name">${c.name}${c.cost >= 0 ? ` <span class="t-cost">${c.cost}</span>` : ""}</div>
+  t.innerHTML = `<div class="t-name">${pick(c.name, c.name_en)}${c.cost >= 0 ? ` <span class="t-cost">${c.cost}</span>` : ""}</div>
     <div class="t-meta">${c.type || ""}${c.rarity ? " · " + c.rarity : ""}</div>
-    <div class="t-desc">${_fillVars(c.desc || "", currentVars).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div>`;
+    <div class="t-desc">${_fillVars(pick(c.desc, c.desc_en) || "", currentVars).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div>`;
   t.style.display = "block";
   const r = el.getBoundingClientRect();
   let left = r.left;
@@ -901,7 +966,7 @@ $("#pick").onclick = async () => {
     const handles = await readAllFiles(dir);
     await loadFromHandles(handles);
   } catch (e) {
-    if (e.name !== "AbortError") $("#status").textContent = "系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。";
+    if (e.name !== "AbortError") $("#status").textContent = t("sys_pick_error");
   }
 };
 $("#threshold").onchange = () => { if (currentRunId) { renderDecisions(); if (currentIdx>=0) showDecision(currentIdx); } };
@@ -948,6 +1013,7 @@ function readAllEntries(reader) {
 }
 
 // 样例数据（离线演示，无需文件）
+$("#lang").onclick = () => { LANG = LANG === "zh" ? "en" : "zh"; try { localStorage.setItem("sts2-lang", LANG); } catch(e){} applyLang(); };
 $("#demo").onclick = () => {
   buildRuns({
     "runs.jsonl": JSON.stringify({ run_id:"6f607e3a-2", character:"故障机器人", ascension:5, model:"DEFECT-...", game_version:"v0.115.0", file:"reviews/6f607e3a-2.jsonl" }),
@@ -983,8 +1049,8 @@ if (typeof window.__STS2_DATA__ === "object" && window.__STS2_DATA__) {
 <div id="stats">
   <div id="charBar"></div>
   <div id="charts">
-    <div class="chart-box"><h3>评分曲线 · 按时间（每局一个点，同角色连线）</h3><div id="scoreChart"></div></div>
-    <div class="chart-box"><h3>评分分布 · 按角色（箱线图）</h3><div id="distChart"></div></div>
+    <div class="chart-box"><h3 id="chart-title-curve">评分曲线 · 按时间（每局一个点，同角色连线）</h3><div id="scoreChart"></div></div>
+    <div class="chart-box"><h3 id="chart-title-dist">评分分布 · 按角色（箱线图）</h3><div id="distChart"></div></div>
   </div>
 </div>
 <div id="cards">

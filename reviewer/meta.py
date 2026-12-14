@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""meta：生成复盘页用的 meta.json（卡牌/遗物/药水/事件/遭遇 的中文名 + 描述 + 属性）。"""
+"""meta：生成复盘页用的 meta.json（卡牌/遗物/药水/事件/遭遇 的中英双语名 + 描述 + 属性）。"""
 from __future__ import annotations
 
 import json
@@ -29,8 +29,9 @@ def clean(text: str, vars_: dict) -> str:
 def run() -> int:
     vocab = json.loads((VOCAB_DIR / "vocab.json").read_text(encoding="utf-8"))
     zhs = json.loads((VOCAB_DIR / "fair-localization-zhs.json").read_text(encoding="utf-8"))
+    eng = json.loads((VOCAB_DIR / "fair-localization-eng.json").read_text(encoding="utf-8"))
     cat = json.loads((VOCAB_DIR / "catalog.json").read_text(encoding="utf-8"))
-    T = zhs["tables"]
+    T_zh, T_en = zhs["tables"], eng["tables"]
 
     meta = {"cards": {}, "relics": {}, "potions": {}, "encounters": {}, "events": {}}
 
@@ -40,10 +41,13 @@ def run() -> int:
             continue
         ident = vocab["categories"]["card"]["entries"][int(cid)]
         e = entries[0]
-        t = T.get("cards", {})
+        cz = T_zh.get("cards", {})
+        ce = T_en.get("cards", {})
         meta["cards"][ident] = {
-            "name": t.get(f"{ident}.title", ident),
-            "desc": clean(t.get(f"{ident}.description", ""), e.get("vars", {})),
+            "name": cz.get(f"{ident}.title", ident),
+            "name_en": ce.get(f"{ident}.title", ident),
+            "desc": clean(cz.get(f"{ident}.description", ""), e.get("vars", {})),
+            "desc_en": clean(ce.get(f"{ident}.description", ""), e.get("vars", {})),
             "cost": e.get("energy_cost", -1),
             "type": e.get("type", ""),
             "rarity": e.get("rarity", ""),
@@ -52,34 +56,49 @@ def run() -> int:
 
     # 遗物 / 药水
     for ident in vocab["categories"].get("relic", {}).get("entries", []):
-        t = T.get("relics", {})
+        cz = T_zh.get("relics", {}); ce = T_en.get("relics", {})
         meta["relics"][ident] = {
-            "name": t.get(f"{ident}.title", ident),
-            "desc": clean(t.get(f"{ident}.description", ""), {}),
+            "name": cz.get(f"{ident}.title", ident),
+            "name_en": ce.get(f"{ident}.title", ident),
+            "desc": clean(cz.get(f"{ident}.description", ""), {}),
+            "desc_en": clean(ce.get(f"{ident}.description", ""), {}),
         }
     for ident in vocab["categories"].get("potion", {}).get("entries", []):
-        t = T.get("potions", {})
+        cz = T_zh.get("potions", {}); ce = T_en.get("potions", {})
         meta["potions"][ident] = {
-            "name": t.get(f"{ident}.title", ident),
-            "desc": clean(t.get(f"{ident}.description", ""), {}),
+            "name": cz.get(f"{ident}.title", ident),
+            "name_en": ce.get(f"{ident}.title", ident),
+            "desc": clean(cz.get(f"{ident}.description", ""), {}),
+            "desc_en": clean(ce.get(f"{ident}.description", ""), {}),
         }
 
-    # 遭遇 / 事件
+    # 遭遇 / 事件 → {name, name_en}
     for ident in vocab["categories"].get("encounter", {}).get("entries", []):
-        t = T.get("encounters", {})
-        meta["encounters"][ident] = t.get(f"{ident}.title", ident)
+        cz = T_zh.get("encounters", {}); ce = T_en.get("encounters", {})
+        meta["encounters"][ident] = {
+            "name": cz.get(f"{ident}.title", ident),
+            "name_en": ce.get(f"{ident}.title", ident),
+        }
     for ident in vocab["categories"].get("event", {}).get("entries", []):
-        t = T.get("events", {})
-        a = T.get("ancients", {})
-        meta["events"][ident] = t.get(f"{ident}.title", a.get(f"{ident}.title", ident))
+        cz = T_zh.get("events", {}); ce = T_en.get("events", {})
+        az = T_zh.get("ancients", {}); ae = T_en.get("ancients", {})
+        meta["events"][ident] = {
+            "name": cz.get(f"{ident}.title", az.get(f"{ident}.title", ident)),
+            "name_en": ce.get(f"{ident}.title", ae.get(f"{ident}.title", ident)),
+        }
 
-    # 事件文本选项（full key 去 .title → {name, desc}）
+    # 事件文本选项（full key 去 .title → {name, name_en, desc, desc_en}）
     ev_opts = {}
-    evt = T.get("events", {})
-    for k, v in evt.items():
+    evz = T_zh.get("events", {}); eve = T_en.get("events", {})
+    for k, v in evz.items():
         if ".options." in k and k.endswith(".title"):
             base = k[:-6]
-            ev_opts[base] = {"name": v, "desc": clean(evt.get(base + ".description", ""), {})}
+            ev_opts[base] = {
+                "name": v,
+                "name_en": eve.get(k, v),
+                "desc": clean(evz.get(base + ".description", ""), {}),
+                "desc_en": clean(eve.get(base + ".description", ""), {}),
+            }
     meta["event_options"] = ev_opts
 
     out = config.data_dir() / "meta.json"
