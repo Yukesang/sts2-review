@@ -70,14 +70,14 @@ class StateToTables:
         row[SeatCol.DECK_COUNT] = len(ctx["deck"])
         return row
 
-    def _card_row(self, zone, pos, count, cid) -> list[int]:
+    def _card_row(self, zone, pos, count, cid, upgrade: int = 0) -> list[int]:
         row = [0] * N_COLS[Table.CARDS]
         row[CardCol.ZONE] = zone
         row[CardCol.SEAT] = 0
         row[CardCol.POS] = pos
         row[CardCol.COUNT] = count
         row[CardCol.CARD_ID] = cid
-        row[CardCol.UPGRADE_LEVEL] = 0
+        row[CardCol.UPGRADE_LEVEL] = upgrade
         row[CardCol.ENERGY_COST] = self._card_cost.get(cid, -1)
         row[CardCol.ENERGY_COST_COLOR] = 0
         row[CardCol.STAR_COST] = -1
@@ -116,7 +116,8 @@ class StateToTables:
         deck = Counter(ctx["deck"])
         card_rows = []
         for name, cnt in sorted(deck.items()):
-            card_rows.append(self._card_row(Zone.DECK, -1, cnt, self.card_id(name.rstrip("+"))))
+            base = name.rstrip("+")
+            card_rows.append(self._card_row(Zone.DECK, -1, cnt, self.card_id(base), upgrade=len(name) - len(base)))
 
         # RELICS / POTIONS（已拥有）
         relic_rows = [
