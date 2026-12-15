@@ -229,7 +229,7 @@ const I18N = {
     th_card:"卡牌", th_offers:"提供", th_ai:"AI 概率", th_me:"我抓", th_diff:"差",
     card_sub:"{n} 个抓牌决策 · {t} 张卡（提供 ≥ {m} 次）", showing_top:"仅显示前 {n}", few_samples:"·样本少", no_matching:"没有符合条件的数据",
     leg_ai:"AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）", leg_me:"我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）", leg_diff:"差 = 我 − AI（百分点）",
-    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过"
+    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级"
   },
   en: {
     title:"Slay the Spire 2 Review", pick:"📂 Open data folder", demo:"Load sample (test)", threshold:"Tie threshold logit",
@@ -248,7 +248,7 @@ const I18N = {
     th_card:"Card", th_offers:"Offers", th_ai:"AI prob", th_me:"Me", th_diff:"Diff",
     card_sub:"{n} pick decisions · {t} cards (offers ≥ {m})", showing_top:"showing top {n}", few_samples:"·few samples", no_matching:"No matching data",
     leg_ai:"AI prob = confidence-weighted mean model prob (weight = top−2nd)", leg_me:"Me = weighted pick rate + Beta smoothing (α=3 toward char mean)", leg_diff:"Diff = me − AI (pp)",
-    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip"
+    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded"
   }
 };
 function t(k, vars){
@@ -940,16 +940,18 @@ function toggleCardChar(ev, c) {
 
 // ---------- 卡牌悬停 tooltip ----------
 function showTip(el, c) {
-  const t = $("#tip");
-  t.innerHTML = `<div class="t-name">${pick(c.name, c.name_en)}${c.cost >= 0 ? ` <span class="t-cost">${c.cost}</span>` : ""}</div>
-    <div class="t-meta">${c.type || ""}${c.rarity ? " · " + c.rarity : ""}</div>
+  const raw = el.dataset.tt || "";
+  const plus = (raw.match(/\++$/) || [""])[0];
+  const tipEl = $("#tip");
+  tipEl.innerHTML = `<div class="t-name">${pick(c.name, c.name_en)}${plus}${c.cost >= 0 ? ` <span class="t-cost">${c.cost}</span>` : ""}</div>
+    <div class="t-meta">${c.type || ""}${c.rarity ? " · " + c.rarity : ""}${plus ? " · " + t("upgraded") : ""}</div>
     <div class="t-desc">${_fillVars(pick(c.desc, c.desc_en) || "", currentVars).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>")}</div>`;
-  t.style.display = "block";
+  tipEl.style.display = "block";
   const r = el.getBoundingClientRect();
   let left = r.left;
   if (left + 300 > window.innerWidth) left = window.innerWidth - 310;
-  t.style.left = left + "px";
-  t.style.top = (r.bottom + 6) + "px";
+  tipEl.style.left = left + "px";
+  tipEl.style.top = (r.bottom + 6) + "px";
 }
 function hideTip() { $("#tip").style.display = "none"; }
 document.addEventListener("mouseover", e => {
