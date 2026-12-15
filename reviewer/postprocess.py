@@ -42,25 +42,18 @@ def run() -> int:
             return T.get("characters", {}).get(f"{n}.title", n)
         return char
 
-    def make_label_fn(T, skip_label):
+    def make_label_fn(T, skip_label, remove_prefix):
         events_tbl = T.get("events", {})
+        modifiers_tbl = T.get("modifiers", {})
+        rest_tbl = T.get("rest_site_ui", {})
 
-        def label(cid):
-            if cid == "SKIP":
-                return skip_label
+        def base_name(cid):
             if cid.startswith("CARD."):
-                n = cid[5:]
-                return T.get("cards", {}).get(f"{n}.title", n)
+                return T.get("cards", {}).get(f"{cid[5:]}.title", cid[5:])
             if cid.startswith("RELIC."):
-                n = cid[6:]
-                return T.get("relics", {}).get(f"{n}.title", n)
+                return T.get("relics", {}).get(f"{cid[6:]}.title", cid[6:])
             if cid.startswith("POTION."):
-                n = cid[7:]
-                return T.get("potions", {}).get(f"{n}.title", n)
-            if cid in events_tbl:
-                return events_tbl[cid]
-            if cid.endswith(".title"):
-                return events_tbl.get(cid, cid.split(".")[-2] if "." in cid else cid)
+                return T.get("potions", {}).get(f"{cid[7:]}.title", cid[7:])
             if cid in idx["relic"]:
                 return T.get("relics", {}).get(f"{cid}.title", cid)
             if cid in idx["card"]:
@@ -68,12 +61,30 @@ def run() -> int:
             if cid in idx["potion"]:
                 return T.get("potions", {}).get(f"{cid}.title", cid)
             return cid
+
+        def label(cid, sec=None):
+            if cid == "SKIP":
+                return skip_label
+            if sec == "removal":
+                return f"{remove_prefix}{base_name(cid)}"
+            rn = rest_tbl.get(f"OPTION_{cid}.name")
+            if rn:
+                return rn
+            if cid in events_tbl:
+                return events_tbl[cid]
+            if cid.endswith(".title"):
+                if cid in events_tbl:
+                    return events_tbl[cid]
+                if cid in modifiers_tbl:
+                    return modifiers_tbl[cid]
+                return base_name(cid[:-6])
+            return base_name(cid)
         return label
 
     char_zh = make_char_fn(T_zh)
     char_en = make_char_fn(T_en)
-    label_zh = make_label_fn(T_zh, "跳过")
-    label_en = make_label_fn(T_en, "Skip")
+    label_zh = make_label_fn(T_zh, "跳过", "删牌·")
+    label_en = make_label_fn(T_en, "Skip", "Remove ")
 
     # .run -> {start_time, floor -> event_vars}
     run_meta_map = {}
@@ -122,8 +133,9 @@ def run() -> int:
                     r["ctx"]["character_en"] = char_en(raw)
                     for c in r.get("candidates", []):
                         cid = c.get("id", "")
-                        c["label"] = label_zh(cid)
-                        c["label_en"] = label_en(cid)
+                        sec = c.get("section")
+                        c["label"] = label_zh(cid, sec)
+                        c["label_en"] = label_en(cid, sec)
                     ev = floors.get(r["floor"])
                     if ev:
                         r["event_vars"] = ev

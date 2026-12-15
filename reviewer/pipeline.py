@@ -21,16 +21,20 @@ CATALOG_HASH = 0x94BE17D6
 
 
 def label_for(vocab: Vocab, st: StateToTables, cand_id: str, table: str | None) -> str:
-    """把候选 id（如 CARD.PREPARED / LEAD_PAPERWEIGHT）转中文显示名。"""
-    if cand_id.startswith("CARD."):
-        name = cand_id[5:]
-        return vocab.name("card", st.cid("card", name))
+    """把候选 id（如 CARD.PREPARED / HEFTY_TABLET / POTION.X）转中文显示名（初值，后处理会覆盖）。"""
+    if cand_id == "SKIP":
+        return "跳过"
+    for prefix, cat in (("CARD.", "card"), ("RELIC.", "relic"), ("POTION.", "potion")):
+        if cand_id.startswith(prefix):
+            return vocab.name(cat, st.cid(cat, cand_id[len(prefix):]))
     if table == "relics":
         return vocab.name("relic", st.cid("relic", cand_id))
     if table == "cards":
         return vocab.name("card", st.cid("card", cand_id))
-    # 事件文本选项：直接用 key
-    return cand_id.split(".")[0] if cand_id else cand_id
+    if table == "potions":
+        return vocab.name("potion", st.cid("potion", cand_id))
+    # 事件文本 / 休息站选项：后处理负责本地化
+    return cand_id
 
 
 def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: AdvisorClient, out_dir: Path, *, force: bool = False) -> str:
@@ -71,27 +75,42 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
         seq += 1
         cands = []
         cpoint = st.expanded_candidates(p)
+        raw_chosen = {c["id"]: bool(c.get("chosen")) for c in p["candidates"]}
 
-        def _mk(row, cid, label):
+        def _mk(row, cid, label, *, chosen=None, section=None):
             a = next((x for x in actions if x["row"] == row), None)
-            return {
+            d = {
                 "row": row, "id": cid, "label": label,
                 "logit": a["logit"] if a else 0.0,
                 "prob": a["prob"] if a else 0.0,
                 "delta_logit": a["delta_logit"] if a else 0.0,
             }
-        if p["kind"] == "card_reward":
+            if chosen is not None:
+                d["chosen"] = chosen
+            if section:
+                d["section"] = section
+            return d
+        if p["kind"] in ("card_reward", "potion_choice"):
             for i, c in enumerate(cpoint):
                 cands.append(_mk(i + 1, c["id"], label_for(vocab, st, c["id"], c.get("table"))))
             if any(x["row"] == 0 for x in actions):
                 cands.append(_mk(0, "SKIP", "跳过"))
         else:
             for i, c in enumerate(cpoint):
-                cands.append(_mk(i, c["id"], label_for(vocab, st, c["id"], c.get("table"))))
-        # AI 首选 = 非 banned 里 prob 最高
+                sec = c.get("section")
+                cands.append(_mk(i, c["id"], label_for(vocab, st, c["id"], c.get("table") or sec),
+                                chosen=raw_chosen.get(c["id"]) if sec else None, section=sec))
+        # AI 首选 = prob 最高
         ai = max(cands, key=lambda c: c["prob"])
         pick_id = p.get("player_pick")
-        pick = next((c for c in cands if c["id"] == pick_id), None)
+        if p["kind"] == "shop":
+            # 商店多选：player_pick 是「买/删的件」列表
+            pick_ids = pick_id if isinstance(pick_id, list) else ([pick_id] if pick_id else [])
+            pick_dl = None
+        else:
+            pick = next((c for c in cands if c["id"] == pick_id), None)
+            pick_ids = pick_id
+            pick_dl = pick["delta_logit"] if pick else None
         reviews.append({
             "type": "decision", "run_id": run_id, "schema_version": 1,
             "source": "run-reconstruction", "context_quality": "partial",
@@ -99,8 +118,8 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
             "decision_kind": p["kind"], "node_model_id": p["node_model_id"],
             "ctx": p["ctx"], "candidates": cands,
             "ai_pick_id": ai["id"], "ai_pick_metric": "policy",
-            "player_pick_id": pick_id,
-            "player_delta_logit": pick["delta_logit"] if pick else None,
+            "player_pick_id": pick_ids,
+            "player_delta_logit": pick_dl,
             "state_pwin": resp.get("pwin"), "state_value": resp.get("value"),
         })
     if seq == 0:

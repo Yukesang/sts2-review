@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""m4_pipeline: .run → 状态重建 → frame 编码 → SpireNet 推理 → review 记录。
+"""tables：把重建出的决策点状态映射成 frame 的 16 个基础表（通用编码器）。
 
-把 run_reconstruct + frame_encode + 推理服务串起来。先支持抓牌（card_reward），
-事件（event）下一版补。地图/VARS/trailer 置空（spike 已证明不影响 AI 推荐）。
+每个决策点 = 一种 Kind + 一组候选（OPTIONS/ACTIONS）+ offer 到的卡/遗物/药水。
+kind → (Kind, OptionKind, Verb) 的映射：
+
+  card_reward  → CARD_REWARD / CARD_REWARD_ALT + PICK_OFFER_CARD
+  event        → EVENT        / EVENT_OPTION   + CHOOSE_OPTION
+  relic_choice → EVENT        / EVENT_OPTION   + CHOOSE_OPTION（REF→RELICS）
+  potion_choice→ EVENT        / EVENT_OPTION   + CHOOSE_OPTION（REF→POTIONS）
+  rest_site    → REST         / REST_OPTION    + CHOOSE_OPTION
+  shop         → SHOP         / SHOP_ENTRY     + CHOOSE_OPTION（+ PROCEED 离开）
+
+地图/VARS/trailer 置空（spike 已证明不影响 AI 对局外决策的推荐）。
 """
 from __future__ import annotations
 
 import json
-import sys
 from collections import Counter
 from pathlib import Path
 
@@ -15,10 +23,15 @@ from . import config  # noqa: F401
 
 from spire.schema import (  # noqa: E402
     G, Kind, Table, Verb, Zone, ItemZone, OptionKind, ActionCol, CardCol, SeatCol,
-    RelicCol, PotionCol, OptionCol, N_COLS,
+    OptionCol, N_COLS,
 )
 from .frame_encode import build_frame  # noqa: E402
 from .reconstruct import RunReconstructor  # noqa: E402
+
+# 卡/药水稀有度 → 商店近似价格（.run 无逐件价格，遗物用 catalog 精确 merchant_cost）
+CARD_RARITY_PRICE = {"Starter": 45, "Common": 50, "Uncommon": 75, "Rare": 150, "Special": 150}
+POTION_RARITY_PRICE = {"Common": 48, "Uncommon": 72, "Rare": 96}
+REMOVAL_BASE_PRICE = 75
 
 
 class StateToTables:
@@ -30,6 +43,10 @@ class StateToTables:
         self.cat = json.loads((vocab_dir / "catalog.json").read_text(encoding="utf-8"))
         self._idx = {c: {n: i for i, n in enumerate(d["entries"])} for c, d in self.v["categories"].items()}
         self._card_cost = self._build_card_cost()
+        self._card_rarity: dict[int, str] = {}
+        self._relic_cost: dict[int, int] = {}
+        self._potion_rarity: dict[int, str] = {}
+        self._build_catalog()
         # 事件选项本地化表（用于补全普通事件的选项）
         self.events_tbl = {}
         loc_path = Path(vocab_dir) / "fair-localization-zhs.json"
@@ -46,11 +63,22 @@ class StateToTables:
                 cost[int(cid)] = int(e.get("energy_cost", -1))
         return cost
 
+    def _build_catalog(self) -> None:
+        cat = self.cat["categories"]
+        for cid, entries in cat.get("card", {}).items():
+            if isinstance(entries, list) and entries:
+                self._card_rarity[int(cid)] = entries[0].get("rarity", "Common")
+        for rid, e in cat.get("relic", {}).items():
+            if isinstance(e, dict):
+                self._relic_cost[int(rid)] = int(e.get("merchant_cost", -1))
+        for pid, e in cat.get("potion", {}).items():
+            if isinstance(e, dict):
+                self._potion_rarity[int(pid)] = e.get("rarity", "Common")
+
     def cid(self, cat: str, name: str) -> int:
         return self._idx[cat].get(name, 1)  # 1 = <UNK>
 
     def card_id(self, full: str) -> int:
-        # "CARD.STRIKE_DEFECT" -> "STRIKE_DEFECT" -> 数字 id
         name = full.split(".", 1)[1] if full.startswith(("CARD.", "RELIC.", "POTION.", "CHARACTER.")) else full
         cat = "card" if full.startswith("CARD.") else ("relic" if full.startswith("RELIC.") else "potion")
         return self.cid(cat, name)
@@ -91,8 +119,34 @@ class StateToTables:
         row[CardCol.AUX] = -1
         return row
 
+    def _relic_row(self, zone, pos, rid, status=2) -> list[int]:
+        # RELICS: [SEAT, ZONE, POS, RELIC_ID, COUNTER, STATUS, FLAGS, VAR_OFF, VAR_CNT]
+        return [0, zone, pos, self.card_id(rid), -1, status, 0, -1, 0]
+
+    def _potion_row(self, zone, slot, pid) -> list[int]:
+        # POTIONS: [SEAT, ZONE, SLOT, POTION_ID, FLAGS, VAR_OFF, VAR_CNT]
+        return [0, zone, slot, self.card_id(pid), 0, -1, 0]
+
+    def _opt_row(self, opt_kind, *, key_id=0, pos=0, price=-1, amount=-1, ref_table=-1, ref_row=-1) -> list[int]:
+        row = [0] * N_COLS[Table.OPTIONS]
+        row[OptionCol.KIND] = opt_kind
+        row[OptionCol.SEAT] = 0
+        row[OptionCol.POS] = pos
+        row[OptionCol.KEY_ID] = key_id
+        row[OptionCol.FLAGS] = 0
+        row[OptionCol.PRICE] = price
+        row[OptionCol.AMOUNT] = amount
+        row[OptionCol.REF_TABLE] = ref_table
+        row[OptionCol.REF_ROW] = ref_row
+        row[OptionCol.GROUP] = -1
+        row[OptionCol.VAR_OFF] = -1
+        row[OptionCol.VAR_CNT] = 0
+        row[OptionCol.REF_OFF] = -1
+        row[OptionCol.REF_CNT] = 0
+        return row
+
     def expanded_candidates(self, point: dict) -> list:
-        """普通事件：从本地化补全该页全部可用选项（排除 LOCKED）。"""
+        """普通事件：从本地化补全该页全部可用选项（排除 LOCKED）。其余类型原样返回。"""
         cands = point["candidates"]
         if point["kind"] == "event" and len(cands) == 1 and ".options." in cands[0]["id"]:
             key = cands[0]["id"]
@@ -103,97 +157,138 @@ class StateToTables:
                 return [{"id": k, "table": "events", "chosen": (k == key)} for k in opts]
         return cands
 
+    # ---- 选项/offer 构建 ----
+    def _key_id(self, cat: str, name: str) -> int:
+        return self._idx.get(cat, {}).get(name, 1)
+
+    def _price_of(self, c: dict) -> int:
+        """候选的商店价格：遗物用 merchant_cost，卡/药水用稀有度近似。"""
+        sec = c.get("section")
+        if sec == "relic":
+            rid = self.cid("relic", c["id"].split(".", 1)[1] if c["id"].startswith("RELIC.") else c["id"])
+            return self._relic_cost.get(rid, 150)
+        if sec == "card":
+            cid2 = self.cid("card", c["id"].split(".", 1)[1] if c["id"].startswith("CARD.") else c["id"])
+            return CARD_RARITY_PRICE.get(self._card_rarity.get(cid2, "Common"), 50)
+        if sec == "potion":
+            pid = self.cid("potion", c["id"].split(".", 1)[1] if c["id"].startswith("POTION.") else c["id"])
+            return POTION_RARITY_PRICE.get(self._potion_rarity.get(pid, "Common"), 48)
+        if sec == "removal":
+            return REMOVAL_BASE_PRICE
+        return -1
+
+    def _offer_ref(self, c: dict, pos, card_rows, relic_rows, potion_rows):
+        """为候选建 offer 行，返回 (ref_table, ref_row, key_id)。"""
+        tid = c["id"]
+        t = c.get("table") or c.get("section")
+        if t in ("cards", "card"):
+            name = tid.split(".", 1)[1] if tid.startswith("CARD.") else tid
+            cid2 = self.cid("card", name)
+            idx = len(card_rows)
+            card_rows.append(self._card_row(Zone.OFFER, idx, 1, cid2))
+            return Table.CARDS, idx, 0
+        if t in ("relics", "relic"):
+            name = tid.split(".", 1)[1] if tid.startswith("RELIC.") else tid
+            idx = len(relic_rows)
+            relic_rows.append(self._relic_row(ItemZone.OFFER, idx, "RELIC." + name))
+            return Table.RELICS, idx, 0
+        if t in ("potions", "potion"):
+            name = tid.split(".", 1)[1] if tid.startswith("POTION.") else tid
+            idx = len(potion_rows)
+            potion_rows.append(self._potion_row(ItemZone.OFFER, idx, "POTION." + name))
+            return Table.POTIONS, idx, 0
+        if t == "rest":
+            return -1, -1, self._key_id("rest_option", tid)
+        if t == "events":
+            key = tid[:-6] if tid.endswith(".title") else tid
+            return -1, -1, self._key_id("event_option_key", key)
+        return -1, -1, 0
+
+    # ---- 主编码 ----
     def build(self, point: dict) -> list:
         """point: run_reconstruct 的一个决策点。返回 16 个基础表（None=空）。"""
         ctx = point["ctx"]
         character = point.get("character", "DEFECT")
+        kind = point["kind"]
         tables = [None] * 16
 
         # SEATS
         tables[Table.SEATS] = [self._seat_row(ctx, character)]
 
-        # CARDS: 卡组（多集）
+        # CARDS 卡组（多集）/ RELICS / POTIONS（已拥有）
         deck = Counter(ctx["deck"])
         card_rows = []
         for name, cnt in sorted(deck.items()):
             base = name.rstrip("+")
             card_rows.append(self._card_row(Zone.DECK, -1, cnt, self.card_id(base), upgrade=len(name) - len(base)))
+        relic_rows = [self._relic_row(ItemZone.OWNED, i, r) for i, r in enumerate(ctx["relics"])]
+        potion_rows = [self._potion_row(ItemZone.OWNED, i, p) for i, p in enumerate(ctx["potions"])]
 
-        # RELICS / POTIONS（已拥有）
-        relic_rows = [
-            [0, ItemZone.OWNED, i, self.card_id(r), -1, 2, 0, -1, 0]
-            for i, r in enumerate(ctx["relics"])
-        ]
-        potion_rows = [
-            [0, ItemZone.OWNED, i, self.card_id(p), 2, -1, 0]
-            for i, p in enumerate(ctx["potions"])
-        ]
+        cands = self.expanded_candidates(point)
+        option_rows: list[list[int]] = []
+        action_rows: list[list[int]] = []
 
-        if point["kind"] == "card_reward":
+        if kind == "card_reward":
+            # skip 选项（CARD_REWARD_ALT SKIP）
+            option_rows.append(self._opt_row(OptionKind.CARD_REWARD_ALT, key_id=self._key_id("card_reward_alt", "SKIP")))
+            action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, 0, -1, 0, 0])
             offer_start = len(card_rows)
-            for i, c in enumerate(point["candidates"]):
-                card_rows.append(self._card_row(Zone.OFFER, i, 1, self.card_id(c["id"])))
-
-            opt = [0] * N_COLS[Table.OPTIONS]
-            opt[OptionCol.KIND] = OptionKind.CARD_REWARD_ALT
-            opt[OptionCol.KEY_ID] = 4
-            opt[OptionCol.PRICE] = -1
-            opt[OptionCol.AMOUNT] = -1
-            opt[OptionCol.REF_TABLE] = -1
-            opt[OptionCol.REF_ROW] = -1
-            opt[OptionCol.GROUP] = -1
-            opt[OptionCol.VAR_OFF] = -1
-            opt[OptionCol.REF_OFF] = -1
-            tables[Table.OPTIONS] = [opt]
-
-            acts = [[Verb.CHOOSE_OPTION, 0, Table.OPTIONS, 0, -1, 0, 0]]
-            for i in range(len(point["candidates"])):
-                acts.append([Verb.PICK_OFFER_CARD, 0, Table.CARDS, offer_start + i, -1, 0, 0])
-            tables[Table.ACTIONS] = acts
-        else:  # event
-            cands = self.expanded_candidates(point)
-            option_rows = []
-            action_rows = []
             for i, c in enumerate(cands):
-                opt = [0] * N_COLS[Table.OPTIONS]
-                opt[OptionCol.KIND] = OptionKind.EVENT_OPTION
-                opt[OptionCol.POS] = i
-                opt[OptionCol.KEY_ID] = 0
-                opt[OptionCol.PRICE] = -1
-                opt[OptionCol.AMOUNT] = -1
-                opt[OptionCol.REF_TABLE] = -1
-                opt[OptionCol.REF_ROW] = -1
-                opt[OptionCol.GROUP] = -1
-                opt[OptionCol.VAR_OFF] = -1
-                opt[OptionCol.REF_OFF] = -1
-                t = c.get("table")
-                if t == "relics":
-                    rid = self.cid("relic", c["id"])
-                    idx = len(relic_rows)
-                    relic_rows.append([0, ItemZone.OFFER, idx, rid, -1, 2, 0, -1, 0])
-                    opt[OptionCol.REF_TABLE] = Table.RELICS
-                    opt[OptionCol.REF_ROW] = idx
-                elif t == "cards":
-                    cid2 = self.cid("card", c["id"])
-                    idx = len(card_rows)
-                    card_rows.append(self._card_row(Zone.OFFER, idx, 1, cid2))
-                    opt[OptionCol.REF_TABLE] = Table.CARDS
-                    opt[OptionCol.REF_ROW] = idx
-                option_rows.append(opt)
+                name = c["id"].split(".", 1)[1] if c["id"].startswith("CARD.") else c["id"]
+                card_rows.append(self._card_row(Zone.OFFER, offer_start + i, 1, self.cid("card", name)))
+                action_rows.append([Verb.PICK_OFFER_CARD, 0, Table.CARDS, offer_start + i, -1, 0, 0])
+        elif kind == "potion_choice":
+            # 拿/不拿：跳过（row 0）+ 药水选项（row 1..N）
+            option_rows.append(self._opt_row(OptionKind.EVENT_OPTION, key_id=0, pos=0))
+            action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, 0, -1, 0, 0])
+            for i, c in enumerate(cands):
+                ref_t, ref_r, key_id = self._offer_ref(c, i + 1, card_rows, relic_rows, potion_rows)
+                option_rows.append(self._opt_row(OptionKind.EVENT_OPTION, key_id=key_id, pos=i + 1, ref_table=ref_t, ref_row=ref_r))
+                action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, i + 1, -1, 0, 0])
+        elif kind == "shop":
+            for i, c in enumerate(cands):
+                sec = c.get("section")
+                key_id = self._key_id("shop_section", {
+                    "card": "CHARACTER_CARD", "relic": "RELIC", "potion": "POTION", "removal": "CARD_REMOVAL",
+                }.get(sec, "CHARACTER_CARD"))
+                ref_t, ref_r, _ = self._offer_ref(c, i, card_rows, relic_rows, potion_rows)
+                option_rows.append(self._opt_row(OptionKind.SHOP_ENTRY, key_id=key_id, pos=i,
+                                                 price=self._price_of(c), ref_table=ref_t, ref_row=ref_r))
                 action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, i, -1, 0, 0])
-            tables[Table.OPTIONS] = option_rows
-            tables[Table.ACTIONS] = action_rows
+            # 离开商店
+            n = len(cands)
+            option_rows.append(self._opt_row(OptionKind.SHOP_ENTRY, key_id=1, pos=n, price=-1))
+            action_rows.append([Verb.PROCEED, 0, -1, -1, -1, 0, 0])
+        else:
+            # event / relic_choice / potion_choice / rest_site
+            for i, c in enumerate(cands):
+                ref_t, ref_r, key_id = self._offer_ref(c, i, card_rows, relic_rows, potion_rows)
+                opt_kind = OptionKind.REST_OPTION if kind == "rest_site" else OptionKind.EVENT_OPTION
+                option_rows.append(self._opt_row(opt_kind, key_id=key_id, pos=i, ref_table=ref_t, ref_row=ref_r))
+                action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, i, -1, 0, 0])
 
+        tables[Table.OPTIONS] = option_rows
+        tables[Table.ACTIONS] = action_rows
         tables[Table.CARDS] = card_rows
         tables[Table.RELICS] = relic_rows
         tables[Table.POTIONS] = potion_rows
         return tables
 
 
+_KIND_TO_MODEL = {
+    "card_reward": Kind.CARD_REWARD,
+    "event": Kind.EVENT,
+    "relic_choice": Kind.EVENT,
+    "potion_choice": Kind.EVENT,
+    "rest_site": Kind.REST,
+    "shop": Kind.SHOP,
+}
+
+
 def build_decision_frame(point, st: StateToTables, vocab_hash, catalog_hash, step_id=0) -> bytes:
     tables = st.build(point)
     g = [0] * 64
-    g[G.KIND] = Kind.CARD_REWARD if point["kind"] == "card_reward" else Kind.EVENT
+    g[G.KIND] = int(_KIND_TO_MODEL.get(point["kind"], Kind.EVENT))
     g[G.ASCENSION] = int(point.get("ascension", 0))
     g[G.ACT_INDEX] = int(point.get("act", 0))
     g[G.ACT_FLOOR] = int(point.get("floor", 0))
@@ -202,14 +297,18 @@ def build_decision_frame(point, st: StateToTables, vocab_hash, catalog_hash, ste
 
 
 if __name__ == "__main__":
-    # 自测：对第一个 .run 的第一个抓牌决策构建 frame
+    # 自测：对第一个 .run 的第一个决策点构建 frame
     files = config.find_run_files()
     if not files:
         raise SystemExit("未找到 .run 存档")
     run = json.loads(files[0].read_text(encoding="utf-8"))
     rec = RunReconstructor(run)
-    points = [p for p in rec.reconstruct() if p["kind"] == "card_reward"]
-    print(f"文件 {files[0].name}：{len(points)} 个抓牌决策点")
+    points = rec.reconstruct()
+    print(f"文件 {files[0].name}：{len(points)} 个决策点")
     st = StateToTables(config.vocab_dir())
-    frame = build_decision_frame(points[0], st, vocab_hash=0x82D83FD5, catalog_hash=0x94BE17D6)
-    print(f"第一个决策点 frame 编码完成：{len(frame)} 字节")
+    for p in points:
+        try:
+            frame = build_decision_frame(p, st, vocab_hash=0x82D83FD5, catalog_hash=0x94BE17D6)
+            print(f"  #{p['floor']} [{p['kind']}] frame {len(frame)} 字节 OK")
+        except Exception as e:
+            print(f"  #{p['floor']} [{p['kind']}] 失败: {e}")

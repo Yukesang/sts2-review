@@ -72,6 +72,10 @@
   .d-item .kind { font-size:12px; padding:2px 7px; border-radius:4px; }
   .kind.card_reward { background:#2a3a55; color:#7db8ff; }
   .kind.event { background:#3a2a55; color:#c79dff; }
+  .kind.relic_choice { background:#553a2a; color:#ffb77d; }
+  .kind.potion_choice { background:#2a5543; color:#7dffc9; }
+  .kind.rest_site { background:#553a55; color:#ff9dd7; }
+  .kind.shop { background:#55552a; color:#ffe07d; }
   .d-item .floor { color:var(--muted); font-size:12px; margin-left:auto; }
   .badge { font-size:11px; padding:2px 7px; border-radius:10px; font-weight:600; }
   .badge.match { background:rgba(62,207,122,.15); color:var(--match); }
@@ -218,7 +222,7 @@ const I18N = {
     tab_review:"对局复盘", tab_stats:"统计看板", tab_cards:"卡牌偏好", drop:"把 data 文件夹拖到这里",
     ver:"版本", char:"角色", all:"全部", hide_short:"隐藏 <5 决策点", runs_unit:"局", expand:"▸ 展开历史对局", collapse:"▾ 折叠",
     unknown:"未知", decisions_unit:"个决策点", score:"评分", decisions:"决策点", match:"一致", close:"接近", miss:"分歧", na:"未记",
-    floor_unit:"层", kind_card:"抓牌", kind_event:"事件", you_picked:"你选了", ai_top:"AI 首选", rel_best:"相对最优", no_decisions:"该对局暂无决策点",
+    floor_unit:"层", kind_card:"抓牌", kind_event:"事件", kind_relic:"选遗物", kind_potion:"选药水", kind_rest:"休息", kind_shop:"商店", you_picked:"你选了", ai_top:"AI 首选", rel_best:"相对最优", no_decisions:"该对局暂无决策点",
     pick_first:"先选择一个对局", pick_hint:"← 从左侧选择决策点查看",
     vmatch:"你和 AI 选了一样的「{p}」", vclose:"你选了「{p}」，与 AI 首选差距很小（Δ{d}）", vmiss:"你选了「{p}」，AI 首选「{a}」（Δ{d}）", vna:"本条是最后决策，未记录你的选择",
     sub_line:"第 {f} 层 · 第 {a} 幕 · 胜率预测 {p}%", state:"当时状态", hp:"血量", gold:"金币", asc:"进阶",
@@ -237,7 +241,7 @@ const I18N = {
     tab_review:"Run Review", tab_stats:"Stats", tab_cards:"Card Preference", drop:"Drop the data folder here",
     ver:"Version", char:"Character", all:"All", hide_short:"Hide <5 decisions", runs_unit:"runs", expand:"▸ Expand history", collapse:"▾ Collapse",
     unknown:"Unknown", decisions_unit:"decisions", score:"Score", decisions:"Decisions", match:"Match", close:"Close", miss:"Miss", na:"N/A",
-    floor_unit:"fl.", kind_card:"Pick", kind_event:"Event", you_picked:"You picked", ai_top:"AI top", rel_best:"of best", no_decisions:"No decisions in this run",
+    floor_unit:"fl.", kind_card:"Pick", kind_event:"Event", kind_relic:"Relic", kind_potion:"Potion", kind_rest:"Rest", kind_shop:"Shop", you_picked:"You picked", ai_top:"AI top", rel_best:"of best", no_decisions:"No decisions in this run",
     pick_first:"Pick a run first", pick_hint:"← pick a decision on the left to view",
     vmatch:"You and the AI both picked {p}", vclose:"You picked {p} — very close to the AI's top (Δ{d})", vmiss:"You picked {p}, the AI's top was {a} (Δ{d})", vna:"Last decision — your pick was not recorded",
     sub_line:"Floor {f} · Act {a} · predicted win {p}%", state:"State", hp:"HP", gold:"Gold", asc:"Asc.",
@@ -339,9 +343,13 @@ function buildRuns(texts) {
 }
 
 // ---------- 渲染 ----------
-const KIND_LABEL = () => ({ card_reward: t("kind_card"), event: t("kind_event") });
+const KIND_LABEL = () => ({ card_reward: t("kind_card"), event: t("kind_event"), relic_choice: t("kind_relic"), potion_choice: t("kind_potion"), rest_site: t("kind_rest"), shop: t("kind_shop") });
 function verdict(d, threshold) {
   if (d.player_pick_id == null) return "na";
+  if (Array.isArray(d.player_pick_id)) {
+    if (d.player_pick_id.length === 0) return "miss";
+    return d.player_pick_id.includes(d.ai_pick_id) ? "match" : "miss";
+  }
   if (d.player_pick_id === d.ai_pick_id) return "match";
   if (Math.abs(d.player_delta_logit ?? 0) < threshold) return "close";
   return "miss";
@@ -527,7 +535,7 @@ function showDecision(idx) {
   const cands = [...d.candidates].sort((a,b)=>b.prob-a.prob);
   const candHtml = cands.map(c => {
     const isAI = c.row === (d.candidates.find(x=>x.id===d.ai_pick_id)?.row);
-    const isPl = c.id === d.player_pick_id;
+    const isPl = c.chosen || (!Array.isArray(d.player_pick_id) && c.id === d.player_pick_id);
     const tag = isPl ? t("you_picked") : (isAI ? t("ai_top") : "");
     const cid = _ttInfo(c.id) ? ` data-tt="${String(c.id).replace(/"/g,'&quot;')}"` : "";
     return `<div class="cand ${isAI?'ai':''} ${isPl?'player':''}"${cid}>
@@ -547,12 +555,19 @@ function showDecision(idx) {
     const c = (d.candidates || []).find(x => x.id === id);
     return c ? pick(c.label, c.label_en) : _label(id);
   };
-  const verdictHtml = {
-    match: t("vmatch", {p: labelOf(d.player_pick_id)}),
-    close: t("vclose", {p: labelOf(d.player_pick_id), d: playerDelta}),
-    miss: t("vmiss", {p: labelOf(d.player_pick_id), a: labelOf(d.ai_pick_id), d: playerDelta}),
-    na: t("vna"),
-  }[v];
+  const playerLabel = Array.isArray(d.player_pick_id)
+    ? (d.player_pick_id.length ? d.player_pick_id.map(labelOf).join("、") : t("none"))
+    : labelOf(d.player_pick_id);
+  const verdictHtml = Array.isArray(d.player_pick_id)
+    ? (d.player_pick_id.includes(d.ai_pick_id)
+        ? t("vmatch", {p: labelOf(d.ai_pick_id)})
+        : t("vmiss", {p: playerLabel, a: labelOf(d.ai_pick_id), d: "—"}))
+    : {
+        match: t("vmatch", {p: labelOf(d.player_pick_id)}),
+        close: t("vclose", {p: labelOf(d.player_pick_id), d: playerDelta}),
+        miss: t("vmiss", {p: labelOf(d.player_pick_id), a: labelOf(d.ai_pick_id), d: playerDelta}),
+        na: t("vna"),
+      }[v];
 
   $("#detail").innerHTML = `
     <h2>#${d.seq} · ${KIND_LABEL()[d.decision_kind] || d.decision_kind}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
