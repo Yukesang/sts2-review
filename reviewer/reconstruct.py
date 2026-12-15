@@ -17,6 +17,34 @@ from pathlib import Path
 from typing import Any
 
 
+def _remove_card(deck: Counter, cid: str) -> None:
+    """移除一张指定 id 的卡（优先移除未升级的那份）。"""
+    levels = sorted(L for (c, L) in deck if c == cid and deck[(c, L)] > 0)
+    if levels:
+        deck[(cid, levels[0])] -= 1
+        if deck[(cid, levels[0])] <= 0:
+            del deck[(cid, levels[0])]
+
+
+def _upgrade_card(deck: Counter, cid: str) -> None:
+    """把一张指定 id 的卡升一级。"""
+    levels = sorted(L for (c, L) in deck if c == cid and deck[(c, L)] > 0)
+    if levels:
+        L = levels[0]
+        deck[(cid, L)] -= 1
+        if deck[(cid, L)] <= 0:
+            del deck[(cid, L)]
+        deck[(cid, L + 1)] += 1
+
+
+def _deck_to_list(deck: Counter) -> list[str]:
+    out = []
+    for (cid, up), cnt in deck.items():
+        s = cid + ("+" * up) if up else cid
+        out.extend([s] * cnt)
+    return out
+
+
 class RunReconstructor:
     """向前回放 .run 事件日志，重建每个决策点（抓牌/事件）的上下文快照。"""
 
@@ -34,7 +62,7 @@ class RunReconstructor:
         base_floor = self._base_floor()
         for c in self.run["players"][0]["deck"]:
             if int(c.get("floor_added_to_deck", 0)) <= base_floor:
-                deck[c["id"]] += 1
+                deck[(c["id"], int(c.get("current_upgrade_level", 0)))] += 1
         return deck
 
     def _base_floor(self) -> int:
@@ -115,17 +143,14 @@ class RunReconstructor:
 
                 # 应用卡牌增量
                 for c in ps.get("cards_gained", []):
-                    deck[c["id"]] += 1
+                    deck[(c["id"], 0)] += 1
                 for c in ps.get("cards_removed", []):
-                    cid = c["id"]
-                    if deck[cid] > 0:
-                        deck[cid] -= 1
+                    _remove_card(deck, c["id"])
                 for t in ps.get("cards_transformed", []):
-                    orig = t["original_card"]["id"]
-                    fin = t["final_card"]["id"]
-                    if deck[orig] > 0:
-                        deck[orig] -= 1
-                    deck[fin] += 1
+                    _remove_card(deck, t["original_card"]["id"])
+                    deck[(t["final_card"]["id"], 0)] += 1
+                for cid in ps.get("upgraded_cards", []):
+                    _upgrade_card(deck, cid)
                 # 遗物
                 for rc in ps.get("relic_choices", []):
                     if rc.get("was_picked"):
@@ -159,7 +184,7 @@ class RunReconstructor:
                         "hp": ps.get("current_hp"),
                         "max_hp": ps.get("max_hp"),
                         "gold": ps.get("current_gold"),
-                        "deck": sorted(deck.elements()),
+                        "deck": sorted(_deck_to_list(deck)),
                         "relics": list(relics),
                         "potions": list(potions),
                     },

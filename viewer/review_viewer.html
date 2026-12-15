@@ -484,9 +484,11 @@ function _metaOf(raw) {
   return (c && META && META[c]) ? META[c][id] : null;
 }
 function _label(raw) {
-  const m = _metaOf(raw);
-  if (!m) return _identOf(raw);
-  return typeof m === "string" ? m : (pick(m.name, m.name_en) || _identOf(raw));
+  const plus = (raw.match(/\++$/) || [""])[0];
+  const base = plus ? raw.slice(0, -plus.length) : raw;
+  const m = _metaOf(base);
+  const name = !m ? _identOf(base) : (typeof m === "string" ? m : (pick(m.name, m.name_en) || _identOf(base)));
+  return name + plus;
 }
 function _fillVars(text, vars) {
   if (!text) return "";
@@ -497,12 +499,13 @@ function _fillVars(text, vars) {
 }
 function _ttInfo(id) {
   if (!id || !META) return null;
-  if (id.startsWith("CARD.") && META.cards) return META.cards[id.slice(5)] || null;
-  if (id.startsWith("RELIC.") && META.relics) return META.relics[id.slice(6)] || null;
-  if (id.startsWith("POTION.") && META.potions) return META.potions[id.slice(7)] || null;
-  if (id.endsWith(".title") && META.event_options) return META.event_options[id.slice(0, -6)] || null;
-  if (META.relics && META.relics[id]) return META.relics[id];
-  if (META.cards && META.cards[id]) return META.cards[id];
+  const base = id.replace(/\++$/, "");
+  if (base.startsWith("CARD.") && META.cards) return META.cards[base.slice(5)] || null;
+  if (base.startsWith("RELIC.") && META.relics) return META.relics[base.slice(6)] || null;
+  if (base.startsWith("POTION.") && META.potions) return META.potions[base.slice(7)] || null;
+  if (base.endsWith(".title") && META.event_options) return META.event_options[base.slice(0, -6)] || null;
+  if (META.relics && META.relics[base]) return META.relics[base];
+  if (META.cards && META.cards[base]) return META.cards[base];
   return null;
 }
 function _chip(raw) {

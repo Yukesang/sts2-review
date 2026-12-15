@@ -116,7 +116,7 @@ class StateToTables:
         deck = Counter(ctx["deck"])
         card_rows = []
         for name, cnt in sorted(deck.items()):
-            card_rows.append(self._card_row(Zone.DECK, -1, cnt, self.card_id(name)))
+            card_rows.append(self._card_row(Zone.DECK, -1, cnt, self.card_id(name.rstrip("+"))))
 
         # RELICS / POTIONS（已拥有）
         relic_rows = [
