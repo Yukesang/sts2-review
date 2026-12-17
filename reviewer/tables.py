@@ -7,9 +7,10 @@ kind → (Kind, OptionKind, Verb) 的映射：
   card_reward  → CARD_REWARD / CARD_REWARD_ALT + PICK_OFFER_CARD
   event        → EVENT        / EVENT_OPTION   + CHOOSE_OPTION
   relic_choice → EVENT        / EVENT_OPTION   + CHOOSE_OPTION（REF→RELICS）
-  potion_choice→ EVENT        / EVENT_OPTION   + CHOOSE_OPTION（REF→POTIONS）
+  potion_choice→ REWARD       / REWARD_ITEM    + CHOOSE_OPTION（REF→POTIONS，满槽补 DISCARD_POTION）
   rest_site    → REST         / REST_OPTION    + CHOOSE_OPTION
   shop         → SHOP         / SHOP_ENTRY     + CHOOSE_OPTION（+ PROCEED 离开）
+  card_select  → CARD_SELECT  / SELECT_CARD（强化/移除/变换，候选进 Zone.CHOICE）
 
 地图/VARS/trailer 置空（spike 已证明不影响 AI 对局外决策的推荐）。
 """
@@ -23,7 +24,7 @@ from . import config  # noqa: F401
 
 from spire.schema import (  # noqa: E402
     G, Kind, Table, Verb, Zone, ItemZone, OptionKind, ActionCol, CardCol, SeatCol,
-    OptionCol, N_COLS,
+    OptionCol, N_COLS, CardSelectSub, SelFlag,
 )
 from .frame_encode import build_frame  # noqa: E402
 from .reconstruct import RunReconstructor  # noqa: E402
@@ -46,7 +47,9 @@ class StateToTables:
         self._card_rarity: dict[int, str] = {}
         self._relic_cost: dict[int, int] = {}
         self._potion_rarity: dict[int, str] = {}
+        self._max_upgrade: dict[int, int] = {}
         self._build_catalog()
+        self._removal = self._load_removal_ratings(vocab_dir)
         # 事件选项本地化表（用于补全普通事件的选项）
         self.events_tbl = {}
         loc_path = Path(vocab_dir) / "fair-localization-zhs.json"
@@ -68,6 +71,7 @@ class StateToTables:
         for cid, entries in cat.get("card", {}).items():
             if isinstance(entries, list) and entries:
                 self._card_rarity[int(cid)] = entries[0].get("rarity", "Common")
+                self._max_upgrade[int(cid)] = int(entries[0].get("max_upgrade_level", 0))
         for rid, e in cat.get("relic", {}).items():
             if isinstance(e, dict):
                 self._relic_cost[int(rid)] = int(e.get("merchant_cost", -1))
@@ -75,8 +79,80 @@ class StateToTables:
             if isinstance(e, dict):
                 self._potion_rarity[int(pid)] = e.get("rarity", "Common")
 
+    def _load_removal_ratings(self, vocab_dir: Path) -> dict:
+        """读 removal-ratings.json（SpireAdvisor 的删牌固定规则表），失败返回空 dict。"""
+        p = Path(vocab_dir) / "removal-ratings.json"
+        if not p.is_file():
+            return {}
+        try:
+            r = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        return {
+            "curses": set(r.get("curses", [])),
+            "strike": {k: set(v) for k, v in (r.get("strike") or {}).items()},
+            "defend": {k: set(v) for k, v in (r.get("defend") or {}).items()},
+            "ratings": dict(r.get("ratings", {})),
+        }
+
     def cid(self, cat: str, name: str) -> int:
         return self._idx[cat].get(name, 1)  # 1 = <UNK>
+
+    def max_upgrade(self, name: str) -> int:
+        """卡名字符串（可带 CARD. 前缀）→ 可升到的最大级；未知卡返回 0（不可升）。"""
+        n = name.split(".", 1)[1] if name.startswith("CARD.") else name
+        return self._max_upgrade.get(self.cid("card", n), 0)
+
+    @staticmethod
+    def _bare_name(name: str) -> str:
+        for p in ("CARD.", "RELIC.", "POTION.", "CHARACTER."):
+            if name.startswith(p):
+                return name[len(p):]
+        return name
+
+    def removal_class(self, name: str, character: str = "") -> str:
+        """删牌候选的类别：curse / strike / defend / other（按 removal.py 规则）。"""
+        n = self._bare_name(name)
+        rem = self._removal
+        if n in rem.get("curses", set()):
+            return "curse"
+        char = self._bare_name(character) if character else ""
+        if n in rem.get("strike", {}).get(char, set()):
+            return "strike"
+        if n in rem.get("defend", {}).get(char, set()):
+            return "defend"
+        return "other"
+
+    def removal_rating(self, name: str) -> int:
+        """删牌评分（removal-ratings.json）；未知卡返回 -1。"""
+        n = self._bare_name(name)
+        return int(self._removal.get("ratings", {}).get(n, -1))
+
+    def removal_rule_choice(self, character: str, names: list[str]) -> str | None:
+        """按 SpireAdvisor 删牌固定规则返回「应删的卡」：诅咒 > 初始打击 > 初始防御 > 最低评分。"""
+        if not names:
+            return None
+        char = self._bare_name(character) if character else ""
+        curses = self._removal.get("curses", set())
+        strike = self._removal.get("strike", {}).get(char, set())
+        defend = self._removal.get("defend", {}).get(char, set())
+        ratings = self._removal.get("ratings", {})
+        rank = {"curse": 0, "strike": 1, "defend": 2, "other": 3}
+
+        def key(n):
+            nm = self._bare_name(n)
+            if nm in curses:
+                cls = "curse"
+            elif nm in strike:
+                cls = "strike"
+            elif nm in defend:
+                cls = "defend"
+            else:
+                cls = "other"
+            rating = ratings.get(nm, 3) if cls == "other" else 0
+            return (rank[cls], rating, self.cid("card", nm), nm)
+
+        return min(names, key=key)
 
     def card_id(self, full: str) -> int:
         name = full.split(".", 1)[1] if full.startswith(("CARD.", "RELIC.", "POTION.", "CHARACTER.")) else full
@@ -92,7 +168,7 @@ class StateToTables:
         row[SeatCol.HP] = int(ctx["hp"] or 0)
         row[SeatCol.MAX_HP] = int(ctx["max_hp"] or 0)
         row[SeatCol.GOLD] = int(ctx["gold"] or 0)
-        row[SeatCol.POTION_SLOTS] = 2
+        row[SeatCol.POTION_SLOTS] = int(ctx.get("potion_slots", 3))
         row[SeatCol.ENERGY] = -1
         row[SeatCol.MAX_ENERGY] = 3
         row[SeatCol.DECK_COUNT] = len(ctx["deck"])
@@ -238,13 +314,20 @@ class StateToTables:
                 card_rows.append(self._card_row(Zone.OFFER, offer_start + i, 1, self.cid("card", name)))
                 action_rows.append([Verb.PICK_OFFER_CARD, 0, Table.CARDS, offer_start + i, -1, 0, 0])
         elif kind == "potion_choice":
-            # 拿/不拿：跳过（row 0）+ 药水选项（row 1..N）
-            option_rows.append(self._opt_row(OptionKind.EVENT_OPTION, key_id=0, pos=0))
-            action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, 0, -1, 0, 0])
+            # 药水奖励：每个药水一个 REWARD_ITEM(KEY=Potion, REF→POTIONS)，+ PROCEED 跳过
             for i, c in enumerate(cands):
-                ref_t, ref_r, key_id = self._offer_ref(c, i + 1, card_rows, relic_rows, potion_rows)
-                option_rows.append(self._opt_row(OptionKind.EVENT_OPTION, key_id=key_id, pos=i + 1, ref_table=ref_t, ref_row=ref_r))
-                action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, i + 1, -1, 0, 0])
+                ref_t, ref_r, _ = self._offer_ref(c, i, card_rows, relic_rows, potion_rows)
+                option_rows.append(self._opt_row(OptionKind.REWARD_ITEM, key_id=self._key_id("enum:RewardType", "Potion"),
+                                                 pos=i, ref_table=ref_t, ref_row=ref_r))
+                action_rows.append([Verb.CHOOSE_OPTION, 0, Table.OPTIONS, i, -1, 0, 0])
+            # 跳过（离开奖励屏幕）
+            action_rows.append([Verb.PROCEED, 0, -1, -1, -1, 0, 0])
+            # 满槽：补「丢弃已有药水」动作（DISCARD_POTION），使动作空间与训练分布一致
+            owned = len(ctx["potions"])
+            slots = int(ctx.get("potion_slots", 3))
+            if owned >= slots and owned > 0:
+                for i in range(owned):
+                    action_rows.append([Verb.DISCARD_POTION, 0, Table.POTIONS, i, -1, 0, 0])
         elif kind == "shop":
             for i, c in enumerate(cands):
                 sec = c.get("section")
@@ -259,6 +342,13 @@ class StateToTables:
             n = len(cands)
             option_rows.append(self._opt_row(OptionKind.SHOP_ENTRY, key_id=1, pos=n, price=-1))
             action_rows.append([Verb.PROCEED, 0, -1, -1, -1, 0, 0])
+        elif kind == "card_select":
+            # 选牌屏：候选牌进 Zone.CHOICE，每个候选一个 SELECT_CARD 动作
+            choice_start = len(card_rows)
+            for i, c in enumerate(cands):
+                name = c["id"].split(".", 1)[1] if c["id"].startswith("CARD.") else c["id"]
+                card_rows.append(self._card_row(Zone.CHOICE, i, 1, self.cid("card", name)))
+                action_rows.append([Verb.SELECT_CARD, 0, Table.CARDS, choice_start + i, -1, 0, 0])
         else:
             # event / relic_choice / potion_choice / rest_site
             for i, c in enumerate(cands):
@@ -279,9 +369,17 @@ _KIND_TO_MODEL = {
     "card_reward": Kind.CARD_REWARD,
     "event": Kind.EVENT,
     "relic_choice": Kind.EVENT,
-    "potion_choice": Kind.EVENT,
+    "potion_choice": Kind.REWARD,
     "rest_site": Kind.REST,
     "shop": Kind.SHOP,
+    "card_select": Kind.CARD_SELECT,
+}
+
+
+_CARD_SELECT_SUB = {
+    "upgrade": CardSelectSub.DECK_UPGRADE,
+    "removal": CardSelectSub.DECK_REMOVAL,
+    "transform": CardSelectSub.DECK_TRANSFORM,
 }
 
 
@@ -289,6 +387,12 @@ def build_decision_frame(point, st: StateToTables, vocab_hash, catalog_hash, ste
     tables = st.build(point)
     g = [0] * 64
     g[G.KIND] = int(_KIND_TO_MODEL.get(point["kind"], Kind.EVENT))
+    if point["kind"] == "card_select":
+        g[G.KIND_SUB] = int(_CARD_SELECT_SUB.get(point.get("sub"), CardSelectSub.DECK_GENERIC))
+        g[G.SEL_MIN] = 1
+        g[G.SEL_MAX] = 1
+        g[G.SEL_COUNT] = 0
+        g[G.SEL_FLAGS] = 0
     g[G.ASCENSION] = int(point.get("ascension", 0))
     g[G.ACT_INDEX] = int(point.get("act", 0))
     g[G.ACT_FLOOR] = int(point.get("floor", 0))

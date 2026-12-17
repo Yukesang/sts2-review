@@ -42,7 +42,7 @@ def run() -> int:
             return T.get("characters", {}).get(f"{n}.title", n)
         return char
 
-    def make_label_fn(T, skip_label, remove_prefix):
+    def make_label_fn(T, skip_label, remove_prefix, discard_prefix):
         events_tbl = T.get("events", {})
         modifiers_tbl = T.get("modifiers", {})
         rest_tbl = T.get("rest_site_ui", {})
@@ -65,6 +65,8 @@ def run() -> int:
         def label(cid, sec=None):
             if cid == "SKIP":
                 return skip_label
+            if cid.startswith("DISCARD."):
+                return f"{discard_prefix}{base_name(cid[len('DISCARD.'):])}"
             if sec == "removal":
                 return f"{remove_prefix}{base_name(cid)}"
             rn = rest_tbl.get(f"OPTION_{cid}.name")
@@ -83,8 +85,8 @@ def run() -> int:
 
     char_zh = make_char_fn(T_zh)
     char_en = make_char_fn(T_en)
-    label_zh = make_label_fn(T_zh, "跳过", "删牌·")
-    label_en = make_label_fn(T_en, "Skip", "Remove ")
+    label_zh = make_label_fn(T_zh, "跳过", "删牌·", "丢弃·")
+    label_en = make_label_fn(T_en, "Skip", "Remove ", "Discard ")
 
     # .run -> {start_time, floor -> event_vars}
     run_meta_map = {}

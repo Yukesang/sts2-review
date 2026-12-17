@@ -65,16 +65,24 @@ def _deck_to_list(deck: Counter) -> list[str]:
     return out
 
 
+# 「自动升级」遗物：拾起即随机升级、不弹选牌屏。其触发的 upgraded_cards 是被动结算，
+# 不是玩家的选牌决策（对比 POMANDER「升级一张」= 手动选牌，要保留决策）。
+# 新增同类遗物只需在这里加一个名字。
+AUTO_UPGRADE_RELICS = frozenset({"WAR_PAINT", "WHETSTONE", "SAND_CASTLE", "YUMMY_COOKIE"})
+
+
 class RunReconstructor:
     """向前回放 .run 事件日志，重建每个决策点（抓牌/事件/遗物/药水/休息/商店）的上下文快照。"""
 
-    def __init__(self, run: dict[str, Any]):
+    def __init__(self, run: dict[str, Any], *, max_upgrade=None):
         self.run = run
         self.character: str = run["players"][0].get("character", "?")
         self.ascension: int = int(run.get("ascension", 0))
         self.seed: str = run.get("seed", "")
         self.build_id: str = run.get("build_id", "")
         self.win: bool = bool(run.get("win", False))
+        self.potion_slots: int = int(run["players"][0].get("max_potion_slot_count") or 3)
+        self._max_upgrade = max_upgrade  # callable(cid_str)->int；None=不过滤（候选含已满级牌）
         self._rooms = self._flatten_rooms()
 
     # ---- 房间平铺 ----
@@ -102,7 +110,12 @@ class RunReconstructor:
         return self._rooms[0]["ps"] if self._rooms else {}
 
     def _base_deck(self) -> Counter:
-        """基础卡组 = floor <= base_floor 的卡，排除第一个房间（Neow）会回放重加的卡。"""
+        """基础卡组 = floor <= base_floor 的牌，排除第一个房间（Neow）会回放重加的卡。
+
+        从「最终 deck」读 floor<=base_floor 的牌，再反向回放所有房间的
+        cards_transformed(original) / cards_removed，把「floor<=base_floor 但后来
+        被移除/变换掉」的基础牌加回（它们已不在最终 deck 里）。
+        """
         deck: Counter = Counter()
         base_floor = self._base_floor()
         ps0 = self._first_ps()
@@ -114,6 +127,17 @@ class RunReconstructor:
         for c in self.run["players"][0]["deck"]:
             if int(c.get("floor_added_to_deck", 0)) <= base_floor and c["id"] not in excl:
                 deck[(c["id"], 0)] += 1  # 基础卡组一律未升级（升级在回放中应用）
+        # 反向回放：加回被移除/变换掉的基础牌（original/removed 的 floor <= base_floor）
+        for act in self.run["map_point_history"]:
+            for room in act:
+                psr = (room.get("player_stats") or [{}])[0]
+                for t in psr.get("cards_transformed", []):
+                    oc = t.get("original_card") or {}
+                    if int(oc.get("floor_added_to_deck", 0)) <= base_floor:
+                        deck[(oc["id"], 0)] += 1
+                for r in psr.get("cards_removed", []):
+                    if int(r.get("floor_added_to_deck", 0)) <= base_floor:
+                        deck[(r["id"], 0)] += 1
         return deck
 
     def _base_relics(self) -> list[str]:
@@ -132,32 +156,34 @@ class RunReconstructor:
         return relics
 
     # ---- 决策识别 ----
-    def _decisions(self, ps: dict, mt: str) -> list[dict]:
+    def _decisions(self, ps: dict, mt: str, deck: Counter) -> list[dict]:
         """返回该房间的所有决策点（每个 = {kind, candidates, pick}）。"""
         out: list[dict] = []
         if mt == "shop":
             d = self._shop_decision(ps)
             if d:
                 out.append(d)
-            return out
-        # 先古事件（NEOW/OROBAS/VAKUU）：ancient_choice 永远是「选 1/3 遗物」
-        if ps.get("ancient_choice"):
-            out.append(self._ancient_decision(ps))
-            # 此时 event_choices / relic_choices 是同一选择的冗余记录，跳过
         else:
-            if ps.get("event_choices"):
-                d = self._event_decision(ps)
-                if d:
-                    out.append(d)
-            rc = ps.get("relic_choices", [])
-            if len(rc) > 1:
-                out.append(self._relic_decision(ps))
-        if ps.get("card_choices"):
-            out.append(self._card_decision(ps))
-        if ps.get("potion_choices"):
-            out.append(self._potion_decision(ps))
-        if ps.get("rest_site_choices"):
-            out.append(self._rest_decision(ps))
+            # 先古事件（NEOW/OROBAS/VAKUU）：ancient_choice 永远是「选 1/3 遗物」
+            if ps.get("ancient_choice"):
+                out.append(self._ancient_decision(ps))
+                # 此时 event_choices / relic_choices 是同一选择的冗余记录，跳过
+            else:
+                if ps.get("event_choices"):
+                    d = self._event_decision(ps)
+                    if d:
+                        out.append(d)
+                rc = ps.get("relic_choices", [])
+                if len(rc) > 1:
+                    out.append(self._relic_decision(ps))
+            if ps.get("card_choices"):
+                out.append(self._card_decision(ps))
+            if ps.get("potion_choices"):
+                out.append(self._potion_decision(ps))
+            if ps.get("rest_site_choices"):
+                out.append(self._rest_decision(ps))
+        # 第二屏「选牌」（休息站强化 / 商店删牌 / 事件·先古·宝箱 的升级·移除·变换）
+        out.extend(self._card_select_decisions(ps, mt, deck))
         return out
 
     def _card_decision(self, ps: dict) -> dict:
@@ -220,17 +246,18 @@ class RunReconstructor:
         return {"kind": "rest_site", "candidates": cands, "pick": pick}
 
     def _event_decision(self, ps: dict) -> dict | None:
-        cands: list[dict] = []
-        pick = None
-        for ec in ps.get("event_choices", []):
-            key = ec.get("title", {}).get("key", "?")
-            table = ec.get("title", {}).get("table")
-            cands.append({"id": key, "table": table, "chosen": True})
-            pick = key
-            break  # 普通事件只记录「选了什么」；分页选项在编码层补全
-        if not cands:
+        ecs = ps.get("event_choices", [])
+        if not ecs:
             return None
-        return {"kind": "event", "candidates": cands, "pick": pick}
+        trail = [ec.get("title", {}).get("key", "?") for ec in ecs]
+        first = ecs[0].get("title", {})
+        pick = trail[0]
+        # 候选仍是「第一页」（编码层补全整页选项）；多页时只评估第一屏，其余页仅记录轨迹
+        cands = [{"id": pick, "table": first.get("table"), "chosen": True}]
+        d = {"kind": "event", "candidates": cands, "pick": pick}
+        if len(trail) > 1:
+            d["event_trail"] = trail
+        return d
 
     def _shop_decision(self, ps: dict) -> dict | None:
         cands: list[dict] = []
@@ -247,6 +274,91 @@ class RunReconstructor:
             return None
         pick = [c["id"] for c in cands if c["chosen"]]
         return {"kind": "shop", "candidates": cands, "pick": pick}
+
+    # ---- 第二屏「选牌」决策（CARD_SELECT）----
+    def _upgradable(self, cid: str, up: int) -> bool:
+        if self._max_upgrade is None:
+            return True
+        try:
+            return up < int(self._max_upgrade(cid))
+        except Exception:
+            return True
+
+    @staticmethod
+    def _result_card_ids(results) -> list[str]:
+        """结果字段 → 被操作的卡 id 列表（兼容 str / removed dict / transformed dict）。"""
+        ids: list[str] = []
+        for r in results or []:
+            if isinstance(r, str):
+                ids.append(r)
+            elif isinstance(r, dict):
+                oc = r.get("original_card")
+                if isinstance(oc, dict) and oc.get("id"):
+                    ids.append(oc["id"])  # transformed：选的是原卡
+                elif r.get("id"):
+                    ids.append(r["id"])   # removed：直接 id
+        return [i for i in ids if i]
+
+    @staticmethod
+    def _has_passive_prop(r) -> bool:
+        """结果条目是否带「被动机制标记」：props.ints 非空 = 游戏自动结算（非玩家选择）。
+
+        已观察到的标记：藏宝图 SpoilsMap(SpoilsActIndex)、负罪 Guilty(CombatsSeen)、
+        寻龙尺 Dowsing(RoomsEntered)。主动删牌/变换的条目不带 props，故不会误伤；
+        未来新增被动机制，只要游戏照旧打 props 标记，就自动被这里覆盖。
+        """
+        if not isinstance(r, dict):
+            return False
+        p = r.get("props")
+        return isinstance(p, dict) and bool(p.get("ints"))
+
+    @staticmethod
+    def _passive_upgrade(ps: dict) -> bool:
+        """该房间的 upgraded_cards 是否由「自动升级遗物」被动触发（无选牌屏）。"""
+        for rc in ps.get("relic_choices") or []:
+            c = rc.get("choice", "")
+            name = c.split(".", 1)[1] if c.startswith("RELIC.") else c
+            if name in AUTO_UPGRADE_RELICS:
+                return True
+        return False
+
+    def _card_select_decisions(self, ps: dict, mt: str, deck: Counter) -> list[dict]:
+        """从「结果字段」反推第二屏选牌决策（仅房间白名单内），候选从决策前牌组派生。"""
+        if mt not in ("rest_site", "shop", "unknown", "ancient", "treasure"):
+            return []
+        out: list[dict] = []
+
+        def agg(filter_fn) -> dict[str, int]:
+            d: dict[str, int] = {}
+            for (cid, up), cnt in deck.items():
+                if cnt > 0 and filter_fn(cid, up):
+                    d[cid] = d.get(cid, 0) + cnt
+            return d
+
+        def make(sub: str, ids: list[str], cand: dict[str, int]) -> None:
+            # 每个结果 id 生成一个独立决策（单选）；候选集合相同、pick 各不同
+            for pid in ids:
+                cands = [{"id": cid, "table": "cards", "chosen": (cid == pid)} for cid in sorted(cand)]
+                out.append({"kind": "card_select", "sub": sub, "candidates": cands, "pick": pid})
+
+        # 「主动决策」过滤：结果字段里混着被动结算，这里只保留玩家主动选择的部分。
+        # 1) 带 props 的移除/变换 = 被动（藏宝图/负罪/寻龙尺），剔除；
+        # 2) 自动升级遗物触发的 upgraded = 被动，整房剔除。
+        ups = [] if self._passive_upgrade(ps) else self._result_card_ids(ps.get("upgraded_cards"))
+        if ups:
+            make("upgrade", ups, agg(lambda cid, up: self._upgradable(cid, up)))
+        rems = self._result_card_ids(
+            [r for r in (ps.get("cards_removed") or []) if not self._has_passive_prop(r)]
+        )
+        if rems:
+            make("removal", rems, agg(lambda cid, up: True))
+        trs = self._result_card_ids(
+            [t for t in (ps.get("cards_transformed") or [])
+             if not self._has_passive_prop(t.get("original_card") if isinstance(t, dict) else t)]
+        )
+        if trs:
+            make("transform", trs, agg(lambda cid, up: True))
+        return out
 
     # ---- 状态推进 ----
     def _apply_effects(self, deck: Counter, relics: list[str], potions: list[str], ps: dict) -> None:
@@ -309,17 +421,22 @@ class RunReconstructor:
                 "deck": sorted(_deck_to_list(deck)),
                 "relics": list(relics),
                 "potions": list(potions),
+                "potion_slots": self.potion_slots,
             }
-            for d in self._decisions(ps, mt):
-                out.append({
+            for d in self._decisions(ps, mt, deck):
+                rec = {
                     "floor": room["floor"],
                     "act": room["act"],
                     "kind": d["kind"],
+                    "sub": d.get("sub"),
                     "node_model_id": room["mid"],
                     "candidates": d["candidates"],
                     "player_pick": d["pick"],
                     "ctx": ctx,
-                })
+                }
+                if d.get("event_trail"):
+                    rec["event_trail"] = d["event_trail"]
+                out.append(rec)
             self._apply_effects(deck, relics, potions, ps)
 
         return out

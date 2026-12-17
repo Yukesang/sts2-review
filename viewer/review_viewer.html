@@ -76,6 +76,7 @@
   .kind.potion_choice { background:#2a5543; color:#7dffc9; }
   .kind.rest_site { background:#553a55; color:#ff9dd7; }
   .kind.shop { background:#55552a; color:#ffe07d; }
+  .kind.card_select { background:#2a554a; color:#7dffe0; }
   .d-item .floor { color:var(--muted); font-size:12px; margin-left:auto; }
   .badge { font-size:11px; padding:2px 7px; border-radius:10px; font-weight:600; }
   .badge.match { background:rgba(62,207,122,.15); color:var(--match); }
@@ -93,6 +94,9 @@
   .cand .tag { position:absolute; top:-9px; left:10px; font-size:10px; padding:1px 7px;
           border-radius:8px; background:var(--accent); color:#081018; font-weight:700; }
   .cand.player .tag { background:var(--match); }
+  .cand .tag.rule { left:auto; right:10px; background:#b07bff; }
+  .cand .rc { font-size:10px; color:var(--muted); border:1px solid var(--border); border-radius:4px;
+          padding:0 5px; margin-left:6px; vertical-align:2px; font-weight:500; }
   .cand .name { font-size:14px; font-weight:600; margin-top:4px; }
   .cand .prob { font-size:20px; font-weight:700; margin-top:6px; }
   .cand .dl { font-size:11px; color:var(--muted); margin-top:2px; }
@@ -117,6 +121,9 @@
   #tip .t-desc { color:var(--text); white-space:pre-wrap; }
   .empty { color:var(--muted); padding:40px; text-align:center; }
   .verdict { font-size:14px; font-weight:600; margin:10px 0; }
+  .multistep { font-size:11px; color:var(--muted); margin:-4px 0 10px; line-height:1.6; }
+  .multistep .trail { margin-top:3px; }
+  .multistep .step { white-space:nowrap; }
   .verdict.match { color:var(--match); } .verdict.close { color:var(--close); } .verdict.miss { color:var(--miss); } .verdict.na { color:var(--na); }
   #drop.hint { border:2px dashed var(--border); border-radius:10px; margin:16px 18px; padding:24px; text-align:center; color:var(--muted); }
   #drop.hint.over { border-color:var(--accent); color:var(--accent); }
@@ -222,9 +229,9 @@ const I18N = {
     tab_review:"对局复盘", tab_stats:"统计看板", tab_cards:"卡牌偏好", drop:"把 data 文件夹拖到这里",
     ver:"版本", char:"角色", all:"全部", hide_short:"隐藏 <5 决策点", runs_unit:"局", expand:"▸ 展开历史对局", collapse:"▾ 折叠",
     unknown:"未知", decisions_unit:"个决策点", score:"评分", decisions:"决策点", match:"一致", close:"接近", miss:"分歧", na:"未记",
-    floor_unit:"层", kind_card:"抓牌", kind_event:"事件", kind_relic:"选遗物", kind_potion:"选药水", kind_rest:"休息", kind_shop:"商店", you_picked:"你选了", ai_top:"AI 首选", rel_best:"相对最优", no_decisions:"该对局暂无决策点",
+    floor_unit:"层", kind_card:"抓牌", kind_event:"事件", kind_relic:"选遗物", kind_potion:"选药水", kind_rest:"休息", kind_shop:"商店", kind_select:"选牌", you_picked:"你选了", ai_top:"AI 首选", rel_best:"相对最优", no_decisions:"该对局暂无决策点",
     pick_first:"先选择一个对局", pick_hint:"← 从左侧选择决策点查看",
-    vmatch:"你和 AI 选了一样的「{p}」", vclose:"你选了「{p}」，与 AI 首选差距很小（Δ{d}）", vmiss:"你选了「{p}」，AI 首选「{a}」（Δ{d}）", vna:"本条是最后决策，未记录你的选择",
+    vmatch:"你和 AI 选了一样的「{p}」", vclose:"你选了「{p}」，与 AI 首选差距很小（Δ{d}）", vmiss:"你选了「{p}」，AI 首选「{a}」（Δ{d}）", vna:"本条是最后决策，未记录你的选择", vshop_match:"你的选择：{p}（含 AI 首选 {a}）", vshop_miss:"你的选择：{p}；AI 首选是 {a}（单帧）",
     sub_line:"第 {f} 层 · 第 {a} 幕 · 胜率预测 {p}%", state:"当时状态", hp:"血量", gold:"金币", asc:"进阶",
     deck_n:"卡组（{n} 张）", relics:"遗物", potions:"药水", none:"无", prev:"← 上一手", next:"下一手 →",
     chart_curve:"评分曲线 · 按时间（每局一个点，同角色连线）", chart_dist:"评分分布 · 按角色（箱线图）", no_data:"无数据（可能决策数均 < 5）",
@@ -233,7 +240,7 @@ const I18N = {
     th_card:"卡牌", th_offers:"提供", th_ai:"AI 概率", th_me:"我抓", th_diff:"差",
     card_sub:"{n} 个抓牌决策 · {t} 张卡（提供 ≥ {m} 次）", showing_top:"仅显示前 {n}", few_samples:"·样本少", no_matching:"没有符合条件的数据",
     leg_ai:"AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）", leg_me:"我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）", leg_diff:"差 = 我 − AI（百分点）",
-    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级"
+    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹"
   },
   en: {
     title:"Slay the Spire 2 Review", pick:"📂 Open data folder", demo:"Load sample (test)", threshold:"Tie threshold logit",
@@ -241,9 +248,9 @@ const I18N = {
     tab_review:"Run Review", tab_stats:"Stats", tab_cards:"Card Preference", drop:"Drop the data folder here",
     ver:"Version", char:"Character", all:"All", hide_short:"Hide <5 decisions", runs_unit:"runs", expand:"▸ Expand history", collapse:"▾ Collapse",
     unknown:"Unknown", decisions_unit:"decisions", score:"Score", decisions:"Decisions", match:"Match", close:"Close", miss:"Miss", na:"N/A",
-    floor_unit:"fl.", kind_card:"Pick", kind_event:"Event", kind_relic:"Relic", kind_potion:"Potion", kind_rest:"Rest", kind_shop:"Shop", you_picked:"You picked", ai_top:"AI top", rel_best:"of best", no_decisions:"No decisions in this run",
+    floor_unit:"fl.", kind_card:"Pick", kind_event:"Event", kind_relic:"Relic", kind_potion:"Potion", kind_rest:"Rest", kind_shop:"Shop", kind_select:"Select", you_picked:"You picked", ai_top:"AI top", rel_best:"of best", no_decisions:"No decisions in this run",
     pick_first:"Pick a run first", pick_hint:"← pick a decision on the left to view",
-    vmatch:"You and the AI both picked {p}", vclose:"You picked {p} — very close to the AI's top (Δ{d})", vmiss:"You picked {p}, the AI's top was {a} (Δ{d})", vna:"Last decision — your pick was not recorded",
+    vmatch:"You and the AI both picked {p}", vclose:"You picked {p} — very close to the AI's top (Δ{d})", vmiss:"You picked {p}, the AI's top was {a} (Δ{d})", vna:"Last decision — your pick was not recorded", vshop_match:"Your picks: {p} (including the AI's top {a})", vshop_miss:"Your picks: {p}; the AI's top was {a} (single-frame)",
     sub_line:"Floor {f} · Act {a} · predicted win {p}%", state:"State", hp:"HP", gold:"Gold", asc:"Asc.",
     deck_n:"Deck ({n} cards)", relics:"Relics", potions:"Potions", none:"None", prev:"← Prev", next:"Next →",
     chart_curve:"Score curve · over time (one dot per run)", chart_dist:"Score distribution · by character (box plot)", no_data:"No data (all runs may have < 5 decisions)",
@@ -252,7 +259,7 @@ const I18N = {
     th_card:"Card", th_offers:"Offers", th_ai:"AI prob", th_me:"Me", th_diff:"Diff",
     card_sub:"{n} pick decisions · {t} cards (offers ≥ {m})", showing_top:"showing top {n}", few_samples:"·few samples", no_matching:"No matching data",
     leg_ai:"AI prob = confidence-weighted mean model prob (weight = top−2nd)", leg_me:"Me = weighted pick rate + Beta smoothing (α=3 toward char mean)", leg_diff:"Diff = me − AI (pp)",
-    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded"
+    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail"
   }
 };
 function t(k, vars){
@@ -343,7 +350,13 @@ function buildRuns(texts) {
 }
 
 // ---------- 渲染 ----------
-const KIND_LABEL = () => ({ card_reward: t("kind_card"), event: t("kind_event"), relic_choice: t("kind_relic"), potion_choice: t("kind_potion"), rest_site: t("kind_rest"), shop: t("kind_shop") });
+const KIND_LABEL = () => ({ card_reward: t("kind_card"), event: t("kind_event"), relic_choice: t("kind_relic"), potion_choice: t("kind_potion"), rest_site: t("kind_rest"), shop: t("kind_shop"), card_select: t("kind_select") });
+const SUB_LABEL = () => ({ upgrade: t("sub_upgrade"), removal: t("sub_removal"), transform: t("sub_transform") });
+function kindName(d) {
+  const k = KIND_LABEL()[d.decision_kind] || d.decision_kind;
+  const s = d.decision_sub ? (SUB_LABEL()[d.decision_sub] || d.decision_sub) : "";
+  return s ? k + "·" + s : k;
+}
 function verdict(d, threshold) {
   if (d.player_pick_id == null) return "na";
   if (Array.isArray(d.player_pick_id)) {
@@ -469,7 +482,7 @@ function renderDecisions() {
     const el = document.createElement("div");
     el.className = "d-item" + (i === currentIdx ? " active" : "");
     el.innerHTML = `<span class="seq">#${d.seq}</span>
-      <span class="kind ${d.decision_kind}">${KIND_LABEL()[d.decision_kind] || d.decision_kind}</span>
+      <span class="kind ${d.decision_kind}">${kindName(d)}</span>
       <span class="floor">${d.floor} ${t("floor_unit")}</span>
       <span class="badge ${cls}">${txt}</span>`;
     el.onclick = () => showDecision(i);
@@ -497,6 +510,12 @@ function _label(raw) {
   const m = _metaOf(base);
   const name = !m ? _identOf(base) : (typeof m === "string" ? m : (pick(m.name, m.name_en) || _identOf(base)));
   return name + plus;
+}
+function _eventLabel(raw) {
+  if (!raw) return raw;
+  const base = raw.endsWith(".title") ? raw.slice(0, -6) : raw;
+  const m = META && META.event_options ? META.event_options[base] : null;
+  return m ? (pick(m.name, m.name_en) || raw) : raw;
 }
 function _fillVars(text, vars) {
   if (!text) return "";
@@ -536,11 +555,14 @@ function showDecision(idx) {
   const candHtml = cands.map(c => {
     const isAI = c.row === (d.candidates.find(x=>x.id===d.ai_pick_id)?.row);
     const isPl = c.chosen || (!Array.isArray(d.player_pick_id) && c.id === d.player_pick_id);
+    const isRule = d.rule_pick_id != null && c.id === d.rule_pick_id;
     const tag = isPl ? t("you_picked") : (isAI ? t("ai_top") : "");
+    const ruleTag = isRule ? `<span class="tag rule">${t("rule_tag")}</span>` : "";
     const cid = _ttInfo(c.id) ? ` data-tt="${String(c.id).replace(/"/g,'&quot;')}"` : "";
-    return `<div class="cand ${isAI?'ai':''} ${isPl?'player':''}"${cid}>
-      ${tag ? `<span class="tag">${tag}</span>` : ""}
-      <div class="name">${pick(c.label, c.label_en)}</div>
+    const rcBadge = c.removal_class ? `<span class="rc">${t("cls_"+c.removal_class)}${c.removal_rating!=null && c.removal_rating>=0 ? " · "+c.removal_rating : ""}</span>` : "";
+    return `<div class="cand ${isAI?'ai':''} ${isPl?'player':''} ${isRule?'rule':''}"${cid}>
+      ${tag ? `<span class="tag">${tag}</span>` : ""}${ruleTag}
+      <div class="name">${pick(c.label, c.label_en)}${rcBadge}</div>
       <div class="prob">${(c.prob*100).toFixed(1)}%</div>
       <div class="dl">Δ${c.delta_logit.toFixed(2)} · ${t("rel_best")} ${(Math.exp(c.delta_logit)*100).toFixed(1)}%</div>
     </div>`;
@@ -560,19 +582,27 @@ function showDecision(idx) {
     : labelOf(d.player_pick_id);
   const verdictHtml = Array.isArray(d.player_pick_id)
     ? (d.player_pick_id.includes(d.ai_pick_id)
-        ? t("vmatch", {p: labelOf(d.ai_pick_id)})
-        : t("vmiss", {p: playerLabel, a: labelOf(d.ai_pick_id), d: "—"}))
+        ? t("vshop_match", {p: playerLabel, a: labelOf(d.ai_pick_id)})
+        : t("vshop_miss", {p: playerLabel, a: labelOf(d.ai_pick_id)}))
     : {
         match: t("vmatch", {p: labelOf(d.player_pick_id)}),
         close: t("vclose", {p: labelOf(d.player_pick_id), d: playerDelta}),
         miss: t("vmiss", {p: labelOf(d.player_pick_id), a: labelOf(d.ai_pick_id), d: playerDelta}),
         na: t("vna"),
       }[v];
+  let multiHint = "";
+  if (d.decision_kind === "shop") {
+    multiHint = `<div class="multistep">${t("shop_hint")}</div>`;
+  } else if (d.decision_kind === "event" && (d.event_trail || []).length > 1) {
+    const steps = (d.event_trail || []).map((k, i) => `<span class="step">${i + 1}. ${_eventLabel(k)}</span>`).join(" → ");
+    multiHint = `<div class="multistep">${t("event_pages_hint")}<div class="trail">${t("event_trail")}: ${steps}</div></div>`;
+  }
 
   $("#detail").innerHTML = `
-    <h2>#${d.seq} · ${KIND_LABEL()[d.decision_kind] || d.decision_kind}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
+    <h2>#${d.seq} · ${kindName(d)}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
     <div class="sub">${t("sub_line", {f: d.floor, a: d.act+1, p: (d.state_pwin*100).toFixed(1)})}</div>
     <div class="verdict ${vcls}">${verdictHtml}</div>
+    ${multiHint}
     <div class="cards">${candHtml}</div>
     <div class="ctx">
       <h3>${t("state")}</h3>

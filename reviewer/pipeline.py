@@ -44,7 +44,7 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
     except Exception as e:
         print(f"  [跳过] {run_file.name}: 解析失败 {e}")
         return "fail"
-    rec = RunReconstructor(run)
+    rec = RunReconstructor(run, max_upgrade=st.max_upgrade)
     run_id = f"{run_file.stem}-{rec.build_id}"
     # 增量：已处理过就跳过
     if not force and (out_dir / "reviews" / f"{run_id}.jsonl").exists():
@@ -64,7 +64,7 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
         p["character"] = rec.character
         p["ascension"] = rec.ascension
         try:
-            frame = build_decision_frame(p, st, vocab_hash=VOCAB_HASH, catalog_hash=CATALOG_HASH, step_id=p["floor"])
+            frame = build_decision_frame(p, st, vocab_hash=VOCAB_HASH, catalog_hash=CATALOG_HASH, step_id=seq)
             resp = client.infer(seq, run_id, frame)
         except Exception as e:
             print(f"  [infer 失败] {run_id} #{p['floor']}: {e}")
@@ -90,11 +90,22 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
             if section:
                 d["section"] = section
             return d
-        if p["kind"] in ("card_reward", "potion_choice"):
+        if p["kind"] == "card_reward":
             for i, c in enumerate(cpoint):
                 cands.append(_mk(i + 1, c["id"], label_for(vocab, st, c["id"], c.get("table"))))
             if any(x["row"] == 0 for x in actions):
                 cands.append(_mk(0, "SKIP", "跳过"))
+        elif p["kind"] == "potion_choice":
+            for i, c in enumerate(cpoint):
+                cands.append(_mk(i, c["id"], label_for(vocab, st, c["id"], c.get("table"))))
+            cands.append(_mk(len(cpoint), "SKIP", "跳过"))
+            # 满槽时补「丢弃已有药水」候选（对应 frame 里的 DISCARD_POTION 动作行）
+            owned = p["ctx"].get("potions") or []
+            slots = int(p["ctx"].get("potion_slots", 3))
+            if len(owned) >= slots and owned:
+                for j, pn in enumerate(owned):
+                    cands.append(_mk(len(cpoint) + 1 + j, f"DISCARD.{pn}",
+                                     f"丢弃·{label_for(vocab, st, pn, 'potions')}", section="discard"))
         else:
             for i, c in enumerate(cpoint):
                 sec = c.get("section")
@@ -102,6 +113,13 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
                                 chosen=raw_chosen.get(c["id"]) if sec else None, section=sec))
         # AI 首选 = prob 最高
         ai = max(cands, key=lambda c: c["prob"])
+        # 删牌基准：SpireAdvisor 固定规则（诅咒 > 初始打击 > 初始防御 > 最低评分）
+        rule_pick_id = None
+        if p["kind"] == "card_select" and p.get("sub") == "removal":
+            rule_pick_id = st.removal_rule_choice(p.get("character"), [c["id"] for c in cpoint])
+            for cand, c in zip(cands, cpoint):
+                cand["removal_class"] = st.removal_class(c["id"], p.get("character"))
+                cand["removal_rating"] = st.removal_rating(c["id"])
         pick_id = p.get("player_pick")
         if p["kind"] == "shop":
             # 商店多选：player_pick 是「买/删的件」列表
@@ -111,17 +129,22 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
             pick = next((c for c in cands if c["id"] == pick_id), None)
             pick_ids = pick_id
             pick_dl = pick["delta_logit"] if pick else None
-        reviews.append({
+        rec_out = {
             "type": "decision", "run_id": run_id, "schema_version": 1,
             "source": "run-reconstruction", "context_quality": "partial",
             "seq": seq, "floor": p["floor"], "act": p["act"],
-            "decision_kind": p["kind"], "node_model_id": p["node_model_id"],
+            "decision_kind": p["kind"], "decision_sub": p.get("sub"),
+            "node_model_id": p["node_model_id"],
             "ctx": p["ctx"], "candidates": cands,
             "ai_pick_id": ai["id"], "ai_pick_metric": "policy",
             "player_pick_id": pick_ids,
             "player_delta_logit": pick_dl,
+            "rule_pick_id": rule_pick_id,
             "state_pwin": resp.get("pwin"), "state_value": resp.get("value"),
-        })
+        }
+        if p.get("event_trail"):
+            rec_out["event_trail"] = p["event_trail"]
+        reviews.append(rec_out)
     if seq == 0:
         return "empty"
     (out_dir / "reviews").mkdir(parents=True, exist_ok=True)
