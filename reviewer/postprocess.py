@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from . import config
+from .event_quirks import quirks_for
 from .i18n import t
 VOCAB_DIR = config.vocab_dir()
 
@@ -105,7 +106,12 @@ def run() -> int:
                 for ps in room.get("player_stats", []):
                     ecs = ps.get("event_choices") or []
                     if ecs:
-                        per_floor[floor] = vars_of(ecs[0])
+                        ev = vars_of(ecs[0])
+                        # 重随类事件（见 event_quirks）：第一屏预览值已被重随掉、
+                        # 存档只记最终值，丢弃这些变量避免误导。
+                        for var in quirks_for(ps).get("reroll_vars", []):
+                            ev.pop(var, None)
+                        per_floor[floor] = ev
                         break
         run_meta_map[stem] = {"start_time": run.get("start_time"), "floors": per_floor,
                            "character_raw": (run.get("players") or [{}])[0].get("character", "")}
@@ -149,11 +155,20 @@ def run() -> int:
     rf = data / "runs.jsonl"
     if rf.exists():
         runs = [json.loads(l) for l in rf.read_text(encoding="utf-8").splitlines() if l.strip()]
+        # 去重：同 run_id 只留一条（--force 或手动重跑会把同一局追加多遍）
+        seen: set[str] = set()
+        deduped: list[dict] = []
         for r in runs:
+            rid = r.get("run_id")
+            if rid in seen:
+                continue
+            seen.add(rid)
+            deduped.append(r)
+        for r in deduped:
             raw = run_meta_map.get(r.get("run_id", "").rsplit("-", 1)[0], {}).get("character_raw") or r.get("character", "")
             r["character"] = char_zh(raw)
             r["character_en"] = char_en(raw)
-        rf.write_text("\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in runs) + "\n", encoding="utf-8")
+        rf.write_text("\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in deduped) + "\n", encoding="utf-8")
     print(t(f"后处理完成（中英双语），event_vars 补了 {n} 条",
             f"Postprocess done (bilingual labels); filled event_vars for {n} entries"))
     return 0

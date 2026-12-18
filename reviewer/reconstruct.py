@@ -24,6 +24,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .event_quirks import quirks_for
+
 
 def _remove_card(deck: Counter, cid: str) -> None:
     """移除一张指定 id 的卡（优先移除未升级的那份）。"""
@@ -92,12 +94,18 @@ class RunReconstructor:
         for act_idx, act in enumerate(self.run["map_point_history"]):
             for room in act:
                 floor += 1
+                rooms0 = (room.get("rooms") or [{}])[0]
+                # room_type 是权威房间类型；map_point_type 对「?」节点恒记 "unknown"，
+                # 会掩盖掉真正的战斗 / 宝箱 / 商店。「?」事件与先古事件统一归并为 event。
+                mt = rooms0.get("room_type") or room.get("map_point_type", "?")
+                if mt == "event":
+                    mt = "unknown"
                 rooms.append({
                     "floor": floor,
                     "act": act_idx,
                     "ps": (room.get("player_stats") or [{}])[0],
-                    "mt": room.get("map_point_type", "?"),
-                    "mid": (room.get("rooms") or [{}])[0].get("model_id"),
+                    "mt": mt,
+                    "mid": rooms0.get("model_id"),
                 })
         return rooms
 
@@ -264,6 +272,10 @@ class RunReconstructor:
         for cc in ps.get("card_choices", []):
             cid = cc.get("card", {}).get("id", "?")
             cands.append({"id": cid, "section": "card", "chosen": bool(cc.get("was_picked"))})
+        # 商店买的牌记在 cards_gained（买走后从货架移除、不在 card_choices），补上。
+        for cg in ps.get("cards_gained", []):
+            cid = cg.get("id") if isinstance(cg, dict) else cg
+            cands.append({"id": cid, "section": "card", "chosen": True})
         for rc in ps.get("relic_choices", []):
             cands.append({"id": rc.get("choice", "?"), "section": "relic", "chosen": bool(rc.get("was_picked"))})
         for pc in ps.get("potion_choices", []):
@@ -343,11 +355,12 @@ class RunReconstructor:
 
         # 「主动决策」过滤：结果字段里混着被动结算，这里只保留玩家主动选择的部分。
         # 1) 带 props 的移除/变换 = 被动（藏宝图/负罪/寻龙尺），剔除；
-        # 2) 自动升级遗物触发的 upgraded = 被动，整房剔除。
+        # 2) 自动升级遗物触发的 upgraded = 被动，整房剔除；
+        # 3) 自动移除事件（滑脚木桥「跨越」）= 随机移除、无选牌屏，剔除（见 event_quirks）。
         ups = [] if self._passive_upgrade(ps) else self._result_card_ids(ps.get("upgraded_cards"))
         if ups:
             make("upgrade", ups, agg(lambda cid, up: self._upgradable(cid, up)))
-        rems = self._result_card_ids(
+        rems = [] if quirks_for(ps).get("auto_remove") else self._result_card_ids(
             [r for r in (ps.get("cards_removed") or []) if not self._has_passive_prop(r)]
         )
         if rems:
