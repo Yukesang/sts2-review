@@ -263,16 +263,60 @@ def _config_weights_dir() -> Path | None:
     return None
 
 
+def review_config_path() -> Path:
+    """sts2-review 自己的用户配置（记住拖入的模型目录等）。"""
+    return Path.home() / ".spireadvisor" / "sts2-review.json"
+
+
+def saved_weights_dir() -> Path | None:
+    """用户之前拖入并记住的权重目录；目录不存在则忽略。"""
+    p = review_config_path()
+    try:
+        data = json.loads(p.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    raw = data.get("models_dir")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    d = Path(os.path.expandvars(raw.strip())).expanduser()
+    try:
+        return d if d.is_dir() else None
+    except OSError:
+        return None
+
+
+def save_weights_dir(path: Path) -> None:
+    """记住用户选择的权重目录（写 ~/.spireadvisor/sts2-review.json）。"""
+    p = review_config_path()
+    data: dict = {}
+    try:
+        if p.is_file():
+            old = json.loads(p.read_text(encoding="utf-8-sig"))
+            if isinstance(old, dict):
+                data = old
+        p.parent.mkdir(parents=True, exist_ok=True)
+        data["models_dir"] = str(Path(path).expanduser())
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+
+
 def weights_dir() -> Path:
     """模型权重目录。
 
-    优先级：STS2_MODELS_DIR 环境变量 > SpireAdvisor.config.json 的 models_dir
+    优先级：STS2_MODELS_DIR 环境变量 > 用户拖入并记住的目录
+    > SpireAdvisor.config.json 的 models_dir
     > 含 .pt 的候选目录（默认数据目录、本地 mods/SpireAdvisor/models）
     > 默认数据目录。
     """
     env = os.environ.get("STS2_MODELS_DIR")
     if env:
         return Path(env)
+    saved = saved_weights_dir()
+    if saved is not None:
+        return saved
     configured = _config_weights_dir()
     if configured is not None:
         return configured

@@ -22,7 +22,7 @@ from pathlib import Path
 
 from reviewer import config
 from reviewer import pipeline, postprocess, meta, report
-from reviewer.weights import download_missing
+from reviewer.weights import download_missing, prompt_models_dir
 
 
 def _port_open(host: str, port: int) -> bool:
@@ -45,6 +45,9 @@ def start_server(port: int) -> subprocess.Popen | None:
             "       请先安装 SpireAdvisor：https://github.com/YuuLuo/spire-advisor"
         )
     weights = config.find_weights()
+    if not weights:
+        prompt_models_dir()
+        weights = config.find_weights()
     if not weights:
         print("[权重] 未找到模型权重，自动下载...")
         download_missing()

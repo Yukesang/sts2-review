@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.request
@@ -44,6 +45,57 @@ def _opener() -> urllib.request.OpenerDirector:
     if p:
         return urllib.request.build_opener(urllib.request.ProxyHandler({"http": p, "https": p}))
     return urllib.request.build_opener()
+
+
+def prompt_models_dir() -> Path | None:
+    """终端交互兜底：让用户把含 .pt 的文件夹直接拖进当前窗口；成功后记住目录。"""
+    try:
+        if not sys.stdin.isatty():
+            return None
+    except Exception:
+        return None
+    print()
+    print("[权重] 未找到 .pt 模型文件。")
+    print("       可以把包含 .pt 的文件夹直接拖入本窗口，然后按回车（直接回车 = 自动下载）。")
+    while True:
+        try:
+            raw = input("       模型文件夹: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return None
+        if not raw:
+            return None
+        text = raw
+        if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+            text = text[1:-1]
+        candidates = [text]
+        if sys.platform != "win32" and "\\" in text:
+            candidates.append(re.sub(r"\\(.)", r"\1", text))
+        path = None
+        for cand in candidates:
+            p = Path(cand).expanduser()
+            try:
+                if p.exists():
+                    path = p
+                    break
+            except OSError:
+                continue
+        if path is None:
+            print("       路径不存在，请重新拖入。")
+            continue
+        folder = path.parent if path.is_file() and path.suffix.lower() == ".pt" else path
+        if not folder.is_dir():
+            print("       这不是文件夹，请重新拖入。")
+            continue
+        pts = sorted(folder.glob("*.pt"))
+        if not pts:
+            print("       该文件夹第一层没有 .pt 文件，请拖入包含 .pt 的文件夹。")
+            continue
+        config.save_weights_dir(folder)
+        os.environ["STS2_MODELS_DIR"] = str(folder)
+        print(f"       已找到 {len(pts)} 个 .pt：{folder}")
+        print("       已记住这个目录，下次会自动使用。")
+        return folder
 
 
 def list_release_assets() -> list[tuple[str, str, int]]:
@@ -119,6 +171,8 @@ def main() -> int:
     if "--only" in sys.argv:
         i = sys.argv.index("--only")
         only = sys.argv[i + 1:]
+    if not config.find_weights():
+        prompt_models_dir()
     got, need = download_missing(only=only)
     if need == 0 or got > 0:
         return 0
