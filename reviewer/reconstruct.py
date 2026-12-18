@@ -268,8 +268,8 @@ class RunReconstructor:
             cands.append({"id": rc.get("choice", "?"), "section": "relic", "chosen": bool(rc.get("was_picked"))})
         for pc in ps.get("potion_choices", []):
             cands.append({"id": pc.get("choice", "?"), "section": "potion", "chosen": bool(pc.get("was_picked"))})
-        for cr in ps.get("cards_removed", []):
-            cands.append({"id": cr["id"], "section": "removal", "chosen": True})
+        # 删牌不并入商店多选：统一由 _card_select_decisions 生成独立的「移除」子决策
+        # （候选为完整牌组 + 删牌规则），避免同一张牌在 shop 与 card_select 里重复记两次。
         if not cands:
             return None
         pick = [c["id"] for c in cands if c["chosen"]]

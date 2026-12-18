@@ -154,6 +154,14 @@
   .d-item .kind.card_reward { background: rgba(0, 113, 227, .08); color: var(--accent-link); }
   .d-item .kind.event { background: rgba(94, 92, 230, .1); color: #4b49c9; }
   .d-item .floor { color: var(--muted); font-size: 12px; margin-left: auto; }
+  .d-item .subtoggle {
+    font-size: 11px; padding: 1px 8px; border-radius: var(--r-pill);
+    background: rgba(0, 113, 227, .08); color: var(--accent-link); cursor: pointer;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .d-item .subtoggle:hover { background: rgba(0, 113, 227, .18); }
+  .d-item.sub { padding-left: 46px; background: var(--panel2); }
+  .d-item.sub .kind { opacity: .88; }
   .badge {
     font-size: 11px; padding: 2px 9px; border-radius: var(--r-pill); font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -169,6 +177,32 @@
   }
   #detail h2 { font-size: 20px; margin: 0 0 4px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
   #detail .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 16px; }
+  .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #detail .detail-head h2 { flex: 1; margin: 0; }
+  .nav-top { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+  .nav-top button { height: 28px; padding: 0 11px; font-size: 11.5px; }
+
+  .wincurve { margin: 8px 0 2px; }
+  .wincurve .wc-plot { position: relative; }
+  .wincurve svg { width: 100%; height: 40px; display: block; }
+  .wincurve .wc-scale { position: absolute; left: 0; top: 0; bottom: 0; width: 22px; pointer-events: none; }
+  .wincurve .wc-scale span { position: absolute; right: 3px; transform: translateY(-50%); font-size: 9px; color: var(--text-3); line-height: 1; font-variant-numeric: tabular-nums; }
+  .wincurve .wc-scale .t100 { top: 3px; }
+  .wincurve .wc-scale .t50 { top: 20px; }
+  .wincurve .wc-scale .t0 { top: 37px; }
+  .wincurve .wc-bound { stroke: var(--border); stroke-width: 1; }
+  .wincurve .wc-grid { stroke: var(--track); stroke-width: 1; stroke-dasharray: 3 3; }
+  .wincurve .wc-line { stroke: var(--accent); stroke-width: 1.6; opacity: .85; }
+  .wincurve .wc-dot { fill: var(--accent); opacity: .45; }
+  .wincurve .wc-cur { fill: var(--accent); }
+  .wincurve .wc-curline { stroke: var(--accent); stroke-width: 1; opacity: .35; stroke-dasharray: 2 2; }
+  .wincurve .wc-next { fill: #fff; stroke: var(--accent); stroke-width: 1.5; }
+  .wincurve .wc-endline { stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .wincurve .wc-endline.win { stroke: var(--match); }
+  .wincurve .wc-endline.lose { stroke: var(--miss); }
+  .wincurve .wc-end.win { fill: var(--match); }
+  .wincurve .wc-end.lose { fill: var(--miss); }
+  .wincurve .wc-txt { font-size: 11px; color: var(--muted); display: block; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
   .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 14px 0; }
   .cand {
@@ -392,15 +426,15 @@ const I18N = {
     floor_unit:"层", kind_card:"抓牌", kind_event:"事件", kind_relic:"选遗物", kind_potion:"选药水", kind_rest:"休息", kind_shop:"商店", kind_select:"选牌", you_picked:"你选了", ai_top:"AI 首选", rel_best:"相对最优", no_decisions:"该对局暂无决策点",
     pick_first:"先选择一个对局", pick_hint:"← 从左侧选择决策点查看",
     vmatch:"你和 AI 选了一样的「{p}」", vclose:"你选了「{p}」，与 AI 首选差距很小（Δ{d}）", vmiss:"你选了「{p}」，AI 首选「{a}」（Δ{d}）", vna:"本条是最后决策，未记录你的选择", vshop_match:"你的选择：{p}（含 AI 首选 {a}）", vshop_miss:"你的选择：{p}；AI 首选是 {a}（单帧）",
-    sub_line:"第 {f} 层 · 第 {a} 幕 · 胜率预测 {p}%", state:"当时状态", hp:"血量", gold:"金币", asc:"进阶",
-    deck_n:"卡组（{n} 张）", relics:"遗物", potions:"药水", none:"无", prev:"← 上一手", next:"下一手 →",
+    sub_line:"第 {f} 层 · 第 {a} 幕 · 第 {i}/{n} 手", state:"当时状态", hp:"血量", gold:"金币", asc:"进阶",
+    deck_n:"卡组（{n} 张）", relics:"遗物", potions:"药水", none:"无", prev:"‹ 上一手", next:"下一手 ›",
     chart_curve:"评分曲线 · 按时间（每局一个点，同角色连线）", chart_dist:"评分分布 · 按角色（箱线图）", no_data:"无数据（可能决策数均 < 5）",
     all_versions:"全部版本", sort:"排序", min_offers:"最少提供", search_cards:"搜索卡名",
     sort_ai:"AI 概率", sort_diff:"偏差（我−AI）", sort_mine:"我抓率", sort_offers:"提供次数",
     th_card:"卡牌", th_offers:"提供", th_ai:"AI 概率", th_me:"我抓", th_diff:"差",
     card_sub:"{n} 个抓牌决策 · {t} 张卡（提供 ≥ {m} 次）", showing_top:"仅显示前 {n}", few_samples:"·样本少", no_matching:"没有符合条件的数据",
     leg_ai:"AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）", leg_me:"我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）", leg_diff:"差 = 我 − AI（百分点）",
-    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹"
+    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹", sub_toggle:"展开/收起子选择", sub_hint:"这是 #{seq} {kind} 的子选择", prev_disputed:"‹ 上一手 分歧/接近", next_disputed:"下一手 分歧/接近 ›", win:"胜利", lose:"失败", wcurve_txt:"当前 {a}% → 打完 {b}% ({d}pp)", wcurve_txt_end:"当前 {a}% → 最终 {w}"
   },
   en: {
     title:"Slay the Spire 2 Review", pick:"📂 Open data folder", demo:"Load sample (test)", threshold:"Tie threshold logit",
@@ -411,15 +445,15 @@ const I18N = {
     floor_unit:"fl.", kind_card:"Pick", kind_event:"Event", kind_relic:"Relic", kind_potion:"Potion", kind_rest:"Rest", kind_shop:"Shop", kind_select:"Select", you_picked:"You picked", ai_top:"AI top", rel_best:"of best", no_decisions:"No decisions in this run",
     pick_first:"Pick a run first", pick_hint:"← pick a decision on the left to view",
     vmatch:"You and the AI both picked {p}", vclose:"You picked {p} — very close to the AI's top (Δ{d})", vmiss:"You picked {p}, the AI's top was {a} (Δ{d})", vna:"Last decision — your pick was not recorded", vshop_match:"Your picks: {p} (including the AI's top {a})", vshop_miss:"Your picks: {p}; the AI's top was {a} (single-frame)",
-    sub_line:"Floor {f} · Act {a} · predicted win {p}%", state:"State", hp:"HP", gold:"Gold", asc:"Asc.",
-    deck_n:"Deck ({n} cards)", relics:"Relics", potions:"Potions", none:"None", prev:"← Prev", next:"Next →",
+    sub_line:"Floor {f} · Act {a} · step {i}/{n}", state:"State", hp:"HP", gold:"Gold", asc:"Asc.",
+    deck_n:"Deck ({n} cards)", relics:"Relics", potions:"Potions", none:"None", prev:"‹ Prev", next:"Next ›",
     chart_curve:"Score curve · over time (one dot per run)", chart_dist:"Score distribution · by character (box plot)", no_data:"No data (all runs may have < 5 decisions)",
     all_versions:"All versions", sort:"Sort", min_offers:"Min offers", search_cards:"Search cards",
     sort_ai:"AI prob", sort_diff:"Diff (me−AI)", sort_mine:"My rate", sort_offers:"Offers",
     th_card:"Card", th_offers:"Offers", th_ai:"AI prob", th_me:"Me", th_diff:"Diff",
     card_sub:"{n} pick decisions · {t} cards (offers ≥ {m})", showing_top:"showing top {n}", few_samples:"·few samples", no_matching:"No matching data",
     leg_ai:"AI prob = confidence-weighted mean model prob (weight = top−2nd)", leg_me:"Me = weighted pick rate + Beta smoothing (α=3 toward char mean)", leg_diff:"Diff = me − AI (pp)",
-    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail"
+    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail", sub_toggle:"Expand/collapse sub-choices", sub_hint:"Sub-choice of #{seq} {kind}", prev_disputed:"‹ Prev miss/close", next_disputed:"Next miss/close ›", win:"Victory", lose:"Defeat", wcurve_txt:"now {a}% → after {b}% ({d}pp)", wcurve_txt_end:"now {a}% → final {w}"
   }
 };
 function t(k, vars){
@@ -481,7 +515,7 @@ function buildRuns(texts) {
     used.add(path);
     const lines = parseJsonl(text);
     const meta = lines.find(l => l.type === "run_meta");
-    const decisions = lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq);
+    const decisions = tagParents(lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq));
     out.push({ run_id: m.run_id, character: meta?.character, character_en: meta?.character_en, ascension: meta?.ascension,
                model: meta?.model, game_version: m.game_version || meta?.game_version || null,
                meta, decisions });
@@ -490,12 +524,13 @@ function buildRuns(texts) {
     if (used.has(path)) continue;
     const lines = parseJsonl(texts[path]);
     const meta = lines.find(l => l.type === "run_meta");
-    const decisions = lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq);
+    const decisions = tagParents(lines.filter(l => l.type === "decision").sort((a,b)=>a.seq-b.seq));
     out.push({ run_id: meta?.run_id || path, character: meta?.character, character_en: meta?.character_en, ascension: meta?.ascension,
                model: meta?.model, game_version: meta?.game_version || null, meta, decisions });
   }
   runs = out.sort((a,b) => (b.meta?.start_time || 0) - (a.meta?.start_time || 0));
   dataLoaded = true;
+  collapsedChildren = new Set();
   $("#drop").style.display = "none";   // 载入数据后隐藏拖拽提示
   cardChars = null;   // 重新载入后角色集合可能变化，重置为全选
   _cardModel = {};    // 清掉按版本缓存的统计/拟合结果
@@ -507,6 +542,30 @@ function buildRuns(texts) {
   const tStats = $("#tab-stats"), tCards = $("#tab-cards");
   if (tStats && tStats.classList.contains("active")) renderStats();
   if (tCards && tCards.classList.contains("active")) renderCards();
+}
+
+// ---- 折叠：card_select（选牌）归属到父决策 ----
+const PARENT_KINDS = new Set(["rest_site", "event", "shop", "relic_choice"]);
+// 给 card_select 打 _parent_seq：同楼层最近的一个「动作」决策（休息/事件/商店/选遗物）。
+// card_reward / potion_choice 不截断归属，避免把战斗里的被动移除误挂到奖励上。
+function tagParents(decisions) {
+  const lastParentByFloor = {};
+  for (const d of decisions) {
+    if (d.decision_kind === "card_select") {
+      d._parent_seq = lastParentByFloor[d.floor] ?? null;
+    } else if (PARENT_KINDS.has(d.decision_kind)) {
+      d._parent_seq = null;
+      lastParentByFloor[d.floor] = d.seq;
+    } else {
+      d._parent_seq = null;
+    }
+  }
+  return decisions;
+}
+function toggleChildren(seq) {
+  if (collapsedChildren.has(seq)) collapsedChildren.delete(seq);
+  else collapsedChildren.add(seq);
+  renderDecisions();
 }
 
 // ---------- 渲染 ----------
@@ -534,6 +593,7 @@ let charFilter = "";
 let runsCollapsed = true;
 let hideShort = true;   // 默认隐藏 <5 决策点的短局
 let dataLoaded = false;  // 是否已载入数据（载入后隐藏拖拽提示）
+let collapsedChildren = new Set();  // 已收起的子选择父决策 seq（默认全展开）
 
 function renderRuns() {
   // 按时间倒序：最新一局在前
@@ -553,7 +613,7 @@ function renderRuns() {
     </select>
     <label class="hide-short"><input type="checkbox" id="hideShort" ${hideShort ? "checked" : ""}> ${t("hide_short")}</label>
     <span class="vcount">${runs.length} ${t("runs_unit")}</span>
-    <span class="collapseToggle" onclick="toggleRuns()">${runsCollapsed ? '${t("expand")}' : '${t("collapse")}'}</span>
+    <span class="collapseToggle" onclick="toggleRuns()">${runsCollapsed ? t("expand") : t("collapse")}</span>
   </div>`;
   $("#versionSelect").onchange = e => { versionFilter = e.target.value; renderRuns(); };
   $("#charSelect").onchange = e => { charFilter = e.target.value; renderRuns(); };
@@ -612,6 +672,7 @@ function trimToOneRow(box) {
 function selectRun(runId) {
   currentRunId = runId;
   currentIdx = -1;
+  collapsedChildren = new Set();
   renderRuns();
   renderDecisions();
   if (getRun(runId).decisions.length) showDecision(0);
@@ -636,17 +697,42 @@ function renderDecisions() {
     <span>${t("miss")} <b style="color:var(--miss)">${counts.miss}</b></span>
     ${counts.na ? `<span>${t("na")} <b>${counts.na}</b></span>` : ""}
   </div>`;
-  r.decisions.forEach((d, i) => {
+  // 折叠：card_select（选牌）挂到父决策下，默认展开（点 ▾N 可收起）
+  const idxOf = new Map(r.decisions.map((d, i) => [d.seq, i]));
+  const children = {};
+  const isChild = new Set();
+  r.decisions.forEach(d => {
+    if (d.decision_kind === "card_select" && d._parent_seq != null && idxOf.has(d._parent_seq)) {
+      (children[d._parent_seq] || (children[d._parent_seq] = [])).push(d);
+      isChild.add(d.seq);
+    }
+  });
+  const makeItem = (d, i, isSub, kids) => {
     const v = verdict(d, th);
     const [txt, cls] = VERDICT()[v];
     const el = document.createElement("div");
-    el.className = "d-item" + (i === currentIdx ? " active" : "");
+    el.className = "d-item" + (isSub ? " sub" : "") + (i === currentIdx ? " active" : "");
+    const subBtn = (kids && kids.length)
+      ? `<span class="subtoggle">${collapsedChildren.has(d.seq) ? "▸" : "▾"}${kids.length}</span>`
+      : "";
     el.innerHTML = `<span class="seq">#${d.seq}</span>
       <span class="kind ${d.decision_kind}">${kindName(d)}</span>
+      ${subBtn}
       <span class="floor">${d.floor} ${t("floor_unit")}</span>
       <span class="badge ${cls}">${txt}</span>`;
     el.onclick = () => showDecision(i);
-    box.appendChild(el);
+    if (kids && kids.length) {
+      el.querySelector(".subtoggle").onclick = e => { e.stopPropagation(); toggleChildren(d.seq); };
+    }
+    return el;
+  };
+  r.decisions.forEach((d, i) => {
+    if (isChild.has(d.seq)) return;
+    const kids = children[d.seq] || [];
+    box.appendChild(makeItem(d, i, false, kids));
+    if (kids.length && !collapsedChildren.has(d.seq)) {
+      kids.forEach(k => box.appendChild(makeItem(k, idxOf.get(k.seq), true, null)));
+    }
   });
 }
 
@@ -699,6 +785,56 @@ function _chip(raw) {
   const label = _label(raw);
   const tip = _ttInfo(raw) ? ` data-tt="${String(raw).replace(/"/g,'&quot;')}"` : "";
   return `<span class="chip"${tip}>${label}</span>`;
+}
+
+// 跳到上一个/下一个「分歧或接近」的决策（跳过 match/na）
+function findDisputedNeighbor(idx, dir) {
+  const r = getRun(currentRunId);
+  const th = parseFloat($("#threshold").value) || 1.0;
+  for (let i = idx + dir; i >= 0 && i < r.decisions.length; i += dir) {
+    const v = verdict(r.decisions[i], th);
+    if (v === "miss" || v === "close") return i;
+  }
+  return -1;
+}
+
+// 胜率走势迷你图：整局 state_pwin 曲线 + 当前手高亮 + 打完这手后的胜率 + 最终胜负终点
+function winCurve(r, idx, d) {
+  const ds = r.decisions;
+  const n = ds.length;
+  if (!n) return "";
+  const W = 1000, H = 40, mL = 26, mR = 3, mT = 3, mB = 3;   // mL 给左侧刻度留白；mT/mB 与 CSS .wc-scale 的 top 对齐
+  const x = i => mL + (i / n) * (W - mL - mR);   // i=0..n，i=n 是最终胜负点
+  const y = p => mT + (1 - p) * (H - mT - mB);
+  const pts = ds.map((dd, i) => ({ x: x(i), y: y(dd.state_pwin ?? 0.5) }));
+  const won = !!r.meta?.win;
+  const endX = x(n), endY = y(won ? 1 : 0);
+  let g = `<line x1="${mL}" y1="${y(1).toFixed(1)}" x2="${W - mR}" y2="${y(1).toFixed(1)}" class="wc-bound"/>`;
+  g += `<line x1="${mL}" y1="${y(0.5).toFixed(1)}" x2="${W - mR}" y2="${y(0.5).toFixed(1)}" class="wc-grid"/>`;
+  g += `<line x1="${mL}" y1="${y(0).toFixed(1)}" x2="${W - mR}" y2="${y(0).toFixed(1)}" class="wc-bound"/>`;
+  if (pts.length >= 2) g += `<path d="${smoothPath(pts.map(p => ({ x: p.x, y: p.y })))}" fill="none" class="wc-line"/>`;
+  for (let i = 0; i < pts.length; i++) {
+    if (i === idx) continue;
+    g += `<circle cx="${pts[i].x.toFixed(1)}" cy="${pts[i].y.toFixed(1)}" r="1.7" class="wc-dot"/>`;
+  }
+  const last = pts[pts.length - 1];
+  g += `<line x1="${last.x.toFixed(1)}" y1="${last.y.toFixed(1)}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" class="wc-endline ${won ? "win" : "lose"}"/>`;
+  g += `<circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="2.4" class="wc-end ${won ? "win" : "lose"}"/>`;
+  if (idx < n - 1) g += `<circle cx="${pts[idx + 1].x.toFixed(1)}" cy="${pts[idx + 1].y.toFixed(1)}" r="2.6" class="wc-next"/>`;
+  const cp = pts[idx];
+  g += `<line x1="${cp.x.toFixed(1)}" y1="${mT}" x2="${cp.x.toFixed(1)}" y2="${H - mB}" class="wc-curline"/>`;
+  g += `<circle cx="${cp.x.toFixed(1)}" cy="${cp.y.toFixed(1)}" r="3" class="wc-cur"/>`;
+  const curP = d.state_pwin ?? 0.5;
+  const cur = (curP * 100).toFixed(1);
+  let txt;
+  if (idx < n - 1) {
+    const np = ds[idx + 1].state_pwin ?? 0.5;
+    const diff = (np - curP) * 100;
+    txt = t("wcurve_txt", { a: cur, b: (np * 100).toFixed(1), d: (diff >= 0 ? "+" : "") + diff.toFixed(1) });
+  } else {
+    txt = t("wcurve_txt_end", { a: cur, w: won ? t("win") : t("lose") });
+  }
+  return `<div class="wc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg><div class="wc-scale"><span class="t100">100</span><span class="t50">50</span><span class="t0">0</span></div></div><span class="wc-txt">${txt}</span>`;
 }
 
 function showDecision(idx) {
@@ -756,11 +892,26 @@ function showDecision(idx) {
   } else if (d.decision_kind === "event" && (d.event_trail || []).length > 1) {
     const steps = (d.event_trail || []).map((k, i) => `<span class="step">${i + 1}. ${_eventLabel(k)}</span>`).join(" → ");
     multiHint = `<div class="multistep">${t("event_pages_hint")}<div class="trail">${t("event_trail")}: ${steps}</div></div>`;
+  } else if (d.decision_kind === "card_select" && d._parent_seq != null) {
+    const parent = r.decisions.find(x => x.seq === d._parent_seq);
+    if (parent) multiHint = `<div class="multistep">${t("sub_hint", {seq: parent.seq, kind: kindName(parent)})}</div>`;
   }
 
+  const prevDisp = findDisputedNeighbor(idx, -1);
+  const nextDisp = findDisputedNeighbor(idx, +1);
+  const winCurveHtml = winCurve(r, idx, d);
   $("#detail").innerHTML = `
-    <h2>#${d.seq} · ${kindName(d)}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
-    <div class="sub">${t("sub_line", {f: d.floor, a: d.act+1, p: (d.state_pwin*100).toFixed(1)})}</div>
+    <div class="detail-head">
+      <h2>#${d.seq} · ${kindName(d)}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
+      <div class="nav-top">
+        <button class="ghost" ${idx===0?'disabled':''} onclick="showDecision(${idx-1})">${t("prev")}</button>
+        <button class="ghost" ${prevDisp < 0 ? "disabled" : ""} onclick="showDecision(${prevDisp})">${t("prev_disputed")}</button>
+        <button class="ghost" ${nextDisp < 0 ? "disabled" : ""} onclick="showDecision(${nextDisp})">${t("next_disputed")}</button>
+        <button class="ghost" ${idx>=r.decisions.length-1?'disabled':''} onclick="showDecision(${idx+1})">${t("next")}</button>
+      </div>
+    </div>
+    <div class="sub">${t("sub_line", {f: d.floor, a: d.act+1, i: idx+1, n: r.decisions.length})}</div>
+    <div class="wincurve">${winCurveHtml}</div>
     <div class="verdict ${vcls}">${verdictHtml}</div>
     ${multiHint}
     <div class="cards">${candHtml}</div>
@@ -776,13 +927,9 @@ function showDecision(idx) {
       <h3>${t("relics")}</h3>
       <div class="chips">${chips(ctx.relics)}</div>
       <h3>${t("potions")}</h3>
-      <div class="chips">${ctx.potions?.length ? chips(ctx.potions) : '<span class="chip" style="color:var(--muted)">${t("none")}</span>'}</div>
+      <div class="chips">${ctx.potions?.length ? chips(ctx.potions) : `<span class="chip" style="color:var(--muted)">${t("none")}</span>`}</div>
     </div>
-    <div class="nav">
-      <button ${idx===0?'disabled':''} onclick="showDecision(${idx-1})">${t("prev")}</button>
-      <span class="pos">${idx+1} / ${r.decisions.length}</span>
-      <button ${idx>=r.decisions.length-1?'disabled':''} onclick="showDecision(${idx+1})">${t("next")}</button>
-    </div>`;
+    `;
 }
 
 
@@ -900,7 +1047,7 @@ function renderScoreCurve(byChar) {
   // 全局按时间排序，分配局序号（x 轴用局数，非时间缩放）
   const all = [];
   for (const c in byChar) for (const p of byChar[c]) all.push(p);
-  if (!all.length) { $("#scoreChart").innerHTML = '<div class="empty">${t("no_data")}</div>'; return; }
+  if (!all.length) { $("#scoreChart").innerHTML = `<div class="empty">${t("no_data")}</div>`; return; }
   all.sort((a,b) => a.ts - b.ts);
   all.forEach((p, i) => p.idx = i);
   const N = all.length;
@@ -1096,7 +1243,7 @@ function renderCardTables() {
       const cls = dd > 2 ? "pos" : dd < -2 ? "neg" : "dim";
       const tip = x.id !== "__SKIP__" && _ttInfo(x.id) ? ` data-tt="${String(x.id).replace(/"/g,'&quot;')}"` : "";
       return `<tr>
-        <td class="name"${tip}>${x.label}${x.offers < 3 ? ' <span class="dim">${t("few_samples")}</span>' : ""}</td>
+        <td class="name"${tip}>${x.label}${x.offers < 3 ? ` <span class="dim">${t("few_samples")}</span>` : ""}</td>
         <td class="num">${x.offers}</td>
         <td class="num">${aiPct.toFixed(0)}%</td>
         <td class="num">${myPct.toFixed(0)}%</td>

@@ -67,12 +67,12 @@ review.py
 | `relic_choice` | `ancient_choice` / `relic_choices`(>1 项) | 选遗物 |
 | `potion_choice` | `potion_choices` | 选药水（战斗奖励、开局；含「跳过」） |
 | `rest_site` | `rest_site_choices` | 休息站（回血/锻造/冥想…） |
-| `shop` | `map_point_type == "shop"` | 商店（多选：买牌/买遗物/买药水/删牌） |
+| `shop` | `map_point_type == "shop"` | 商店（多选：买牌/买遗物/买药水；删牌另走 `card_select`） |
 | `card_select` | `upgraded_cards` / `cards_removed` / `cards_transformed` | 第二屏「选牌」：强化哪张 / 删哪张 / 变哪张 |
 
 分类优先级（`reconstruct.py::_decisions`，**顺序不能乱**）：
 
-1. `map_point_type == "shop"` → 产出一个 `shop` 决策（多选：买牌/遗物/药水/删牌）。
+1. `map_point_type == "shop"` → 产出一个 `shop` 决策（多选：买牌/遗物/药水；删牌由第 7 步的 `card_select` 单独产出）。
 2. `ancient_choice` 存在 → `relic_choice`（**永远 3 件遗物、选 1**）。此时同房间的 `event_choices` / `relic_choices` 是**同一选择的冗余记录**，跳过。
 3. 否则：`event_choices` → `event`；`relic_choices`（>1 项）→ `relic_choice`。
 4. `card_choices` → `card_reward`。
@@ -85,7 +85,7 @@ review.py
 - **`ancient_choice` 不只开局**：先古事件出现于 floor 1（EVENT.NEOW 选强化）以及第 17/18、32/34 层一带的多种先古事件（OROBAS、VAKUU、DARV、PAEL、TEZCATARA、NONUPEIPE、TANX 等），都是「选 1/3 遗物」。
 - **「三个开局事件」** = Neow 房间可能同时有 `ancient_choice`（选遗物）+ `card_choices`（选牌）+ `potion_choices`（选药水），各是独立决策。旧版 bug 就是把 `card_choices` 优先判成抓牌，把选遗物丢了。
 - 先古房间的 `event_choices` 固定 1 条（冗余）；普通事件也可能有 `relic_choices`（事件给的选遗物），所以 >1 项才当决策。
-- 商店 `player_pick` 是**列表**（买了/删了哪些件），其余是单 id。
+- 商店 `player_pick` 是**列表**（买了哪些件）；删牌是 `card_select`/`removal` 单 id，其余也是单 id。
 
 **第二屏「选牌」`card_select`**（`reconstruct.py::_card_select_decisions`）：
 
@@ -99,7 +99,7 @@ review.py
   - 效果：全量剔除 101 个误识别决策（upgrade −89 / removal −10 / transform −2）。
 
 **多步流程的呈现（诚实降级到单帧粒度）**：模型是单步 argmax，不做多步 rollout，所以两类多步流程按「玩家最终结果 + 模型单帧偏好」呈现，并小字申明：
-- **商店**（多选，约 110/417 是多件）：呈现玩家最终买了/删了哪些（`player_pick_id` 列表）+ 模型对本屏每件货架的完整 logit 排序；`verdict` 按「AI 首选是否 ∈ 玩家集合」判，不推演「买一件后金币/货架变化」。
+- **商店**（多选，约 54/396 是多件）：呈现玩家最终买了哪些（`player_pick_id` 列表）+ 模型对本屏每件货架的完整 logit 排序；`verdict` 按「AI 首选是否 ∈ 玩家集合」判，不推演「买一件后金币/货架变化」。
 - **多页事件**（约 113 个）：`event_choices` 有多条时，`reconstruct.py` 记录完整 `event_trail`（按顺序的所有 `title.key`），但只把**第一屏**编码进 frame 供模型评估；看板显示完整轨迹 + 「仅评估第一屏」小字。
 
 ## 4. `.run` 数据结构
@@ -164,7 +164,7 @@ kind → 编码映射（`tables.py::build`）：
 
 几个必须知道的点：
 
-- **商店价格**：`.run` 没有逐件价格。遗物用 catalog `merchant_cost`（精确）；卡/药水按稀有度近似（卡 Common/Uncommon/Rare ≈ 50/75/150，药水 ≈ 48/72/96）；删牌基础价 75。
+- **商店价格**：`.run` 没有逐件价格。遗物用 catalog `merchant_cost`（精确）；卡/药水按稀有度近似（卡 Common/Uncommon/Rare ≈ 50/75/150，药水 ≈ 48/72/96）。删牌走 `card_select`/`removal`（无价格），不进商店价格编码。
 - **休息站排除 MEND**：`MEND`（联机「治疗队友」）在单人局无法编码——模型 tokenize 有 `target != seat` 断言，单座位时必然失败。故从 rest 候选里排除；其余 HEAL/SMITH/DIG/COOK/HATCH/LIFT/CLONE/EVOLVE/KINDLE/RESTORE 正常。
 - **药水奖励用 REWARD，不是 EVENT**：战斗奖励的药水是 `Kind.REWARD` 屏，`OptionKind.REWARD_ITEM` + `KEY_ID=RewardType.Potion`（vocab id 5）+ `REF→POTIONS`，跳过 = `Verb.PROCEED`。曾误用 EVENT，policy 走错分支、把药水当事件选项评估，导致「有空位也不拿」。
 - **满槽补 DISCARD_POTION**：当 `owned >= slots`（药水槽满）时，额外给每个已拥有药水补一个 `Verb.DISCARD_POTION` 动作行（SRC→POTIONS 表对应行），使动作空间与训练分布一致——SpireAdvisor `cycle.py::dominated_potion_discard_rows` 判定「REWARD 屏有药水 offer 时丢弃是合法、非支配的」。pipeline 把这些行映射成 `DISCARD.POTION.X` 候选（label「丢弃·X」）。槽未满时不补（空槽丢药水无意义，会被支配）。
@@ -172,7 +172,7 @@ kind → 编码映射（`tables.py::build`）：
 - **删牌规则基准（removal-ratings.json）**：`removal` 子类型额外给每个候选打 `removal_class`（诅咒/初始打击/初始防御/其他）+ `removal_rating`（评分），并算 `rule_pick_id` = SpireAdvisor 固定删牌规则（诅咒 > 初始打击 > 初始防御 > 最低评分，tie-break 低卡 id）的「应删牌」，作为玩家/AI 之外的规则基准。数据来自 vendored `vocab/removal-ratings.json`（700 张评分 + 分类，`dropped` 含旧名 BANISH）。注：PaelsTooth（`SEL_MAX==5` 的「吃牌返还升级」）不是永久删牌，规则不适用，属已知近似。
 - **`step_id` 必须唯一（= 决策序号 seq，不是 floor）**：frame 的 `HEADER[STEP_ID]` 与 `EPISODE_ID` 组成 server 端响应缓存键。同一层有多个决策（选卡/药水/遗物…），若 `step_id=floor` 会撞缓存——第二个决策直接拿到第一个的缓存响应（曾出现「药水不拿」：其实拿到了同一层「选卡」的 4 个动作 logit）。`pipeline.py` 里用 `step_id=seq`。
 - **自检**：每个 frame 用模型自带的 `proto.parse_frame` 校验（`tables.py` 自测 / pipeline 前置），保证字节合法。
-- 标签（中英双语）在 `postprocess.py` 生成：卡/遗物/药水走 vocab 前缀，事件走 `events` 表，修改器开局走 `modifiers` 表，休息站走 `rest_site_ui` 表，商店删牌加「删牌·」前缀。
+- 标签（中英双语）在 `postprocess.py` 生成：卡/遗物/药水走 vocab 前缀，事件走 `events` 表，修改器开局走 `modifiers` 表，休息站走 `rest_site_ui` 表。
 
 ## 6. 状态重建的坑
 

@@ -1,6 +1,6 @@
 # sts2-review · Slay the Spire 2 Replay Review
 
-> **Version v0.3.1** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [中文](./README.zh-CN.md)
+> **Version v0.4.0** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [中文](./README.zh-CN.md)
 
 Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick / event / relic / potion / rest / shop** decision in *Slay the Spire 2*: automatically reads your local game history, runs inference locally, and generates an interactive review dashboard (**Run Review / Stats / Card Preference**).
 
@@ -25,6 +25,7 @@ Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick
 - **Out-of-game review, no impact on gameplay**: only reads the `.run` saves written by the game, analyzes offline afterwards, never injects into or changes the game.
 - **Full version coverage**: runs from v0.98.x through v0.115.x can all be reviewed together (card IDs are stable across versions), so old saves aren't lost after a game update.
 - **Six decision types**: card picks, events, relic choices, potion choices, rest sites, and shops (including the opening blessing and shop card/relic/potion purchases & removal).
+- **Per-decision win-rate curve**: every hand shows the full-run win-rate curve, marking where your win rate lands after this move and the final win/loss outcome.
 
 ## Install (once)
 
