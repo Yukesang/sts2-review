@@ -3,14 +3,16 @@
 所有路径都能被环境变量覆盖，方便无头/CI 与其它安装形态：
   STS2_SAVES_DIR   游戏存档根目录（含 steam/ 子目录）
   STS2_VOCAB_DIR   vocab 目录
-  STS2_MODELS_DIR  模型权重 .pt 目录
+  STS2_MODELS_DIR  模型权重 .pt 目录（默认自动探测 SpireAdvisor mod 配置/目录）
   STS2_PYTHON      SpireAdvisor 的 venv python
   STS2_DATA_DIR    输出 data 目录
   STS2_PORT        推理服务端口（默认 47802）
 """
 from __future__ import annotations
 
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -109,18 +111,181 @@ def venv_python() -> Path | None:
     return None
 
 
+def _spireadvisor_data_dir() -> Path:
+    """SpireAdvisor 的数据目录（Workshop 版的配置/模型所在处）。"""
+    home = Path.home()
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "SpireAdvisor"
+    if sys.platform == "win32":
+        local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+        return local / "SpireAdvisor"
+    return home / ".spireadvisor"
+
+
+def _default_weights_dir() -> Path:
+    return _spireadvisor_data_dir() / "models"
+
+
+def _steam_libraries() -> list[Path]:
+    """Steam 库根目录（含 libraryfolders.vdf 中登记的外部库）。"""
+    home = Path.home()
+    roots: list[Path] = []
+    if sys.platform == "win32":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+                steam_path, _ = winreg.QueryValueEx(key, "SteamPath")
+                if steam_path:
+                    roots.append(Path(steam_path))
+        except Exception:
+            pass
+        for name in ("ProgramFiles(x86)", "ProgramFiles"):
+            base = os.environ.get(name)
+            if base:
+                roots.append(Path(base) / "Steam")
+    elif sys.platform == "darwin":
+        roots.append(home / "Library" / "Application Support" / "Steam")
+    else:
+        roots += [home / ".steam" / "steam", home / ".local" / "share" / "Steam"]
+
+    libs: list[Path] = []
+    seen: set[str] = set()
+
+    def add(p: Path) -> None:
+        try:
+            key = str(p.resolve())
+        except OSError:
+            key = str(p)
+        if key not in seen and p.is_dir():
+            seen.add(key)
+            libs.append(p)
+
+    for root in roots:
+        add(root)
+        vdf = root / "steamapps" / "libraryfolders.vdf"
+        if not vdf.is_file():
+            continue
+        try:
+            text = vdf.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for m in re.finditer(r'"path"\s+"((?:[^"\\]|\\.)*)"', text):
+            raw = m.group(1).replace("\\\\", "\\").replace('\\"', '"')
+            add(Path(raw))
+    return libs
+
+
+def _game_install_dirs() -> list[Path]:
+    """通过 Steam 库定位《Slay the Spire 2》安装目录。"""
+    out: list[Path] = []
+    seen: set[str] = set()
+    for lib in _steam_libraries():
+        common = lib / "steamapps" / "common"
+        if not common.is_dir():
+            continue
+        for name in ("Slay the Spire 2", "SlayTheSpire2"):
+            p = common / name
+            try:
+                key = str(p.resolve())
+            except OSError:
+                key = str(p)
+            if p.is_dir() and key not in seen:
+                seen.add(key)
+                out.append(p)
+    return out
+
+
+def _mod_install_dirs() -> list[Path]:
+    """本地 mods/SpireAdvisor 安装目录（含 macOS .app 内部布局）。"""
+    out: list[Path] = []
+    seen: set[str] = set()
+    for game in _game_install_dirs():
+        for rel in (
+            ("mods", "SpireAdvisor"),
+            ("SlayTheSpire2.app", "Contents", "MacOS", "mods", "SpireAdvisor"),
+        ):
+            p = game.joinpath(*rel)
+            try:
+                key = str(p.resolve())
+            except OSError:
+                key = str(p)
+            if p.is_dir() and key not in seen:
+                seen.add(key)
+                out.append(p)
+    return out
+
+
+def _mod_config_paths() -> list[Path]:
+    """SpireAdvisor 可能的配置文件位置：Workshop 数据目录 + 本地 mods 安装目录。"""
+    paths = [_spireadvisor_data_dir() / "SpireAdvisor.config.json"]
+    paths += [d / "SpireAdvisor.config.json" for d in _mod_install_dirs()]
+    out: list[Path] = []
+    seen: set[str] = set()
+    for p in paths:
+        key = str(p)
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+    return out
+
+
+def _models_dir_from_config(path: Path) -> Path | None:
+    """读 SpireAdvisor.config.json 的 models_dir；空字符串返回 None（auto）。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    raw = data.get("models_dir")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    p = Path(os.path.expandvars(raw.strip())).expanduser()
+    if not p.is_absolute():
+        p = (path.parent / p).resolve()
+    return p
+
+
+def _config_weights_dir() -> Path | None:
+    """SpireAdvisor 配置中自定义的 models_dir（最新修改的配置文件优先）。"""
+    cfgs: list[tuple[float, Path]] = []
+    for p in _mod_config_paths():
+        try:
+            if p.is_file():
+                cfgs.append((p.stat().st_mtime, p))
+        except OSError:
+            continue
+    cfgs.sort(key=lambda x: x[0], reverse=True)
+    for _, cfg in cfgs:
+        d = _models_dir_from_config(cfg)
+        if d is not None:
+            return d
+    return None
+
+
 def weights_dir() -> Path:
-    """模型权重目录（STS2_MODELS_DIR 优先，否则按平台默认）。可能是空目录。"""
+    """模型权重目录。
+
+    优先级：STS2_MODELS_DIR 环境变量 > SpireAdvisor.config.json 的 models_dir
+    > 含 .pt 的候选目录（默认数据目录、本地 mods/SpireAdvisor/models）
+    > 默认数据目录。
+    """
     env = os.environ.get("STS2_MODELS_DIR")
     if env:
         return Path(env)
-    home = Path.home()
-    if sys.platform == "darwin":
-        return home / "Library" / "Application Support" / "SpireAdvisor" / "models"
-    if sys.platform == "win32":
-        local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
-        return local / "SpireAdvisor" / "models"
-    return home / ".spireadvisor" / "models"
+    configured = _config_weights_dir()
+    if configured is not None:
+        return configured
+    candidates = [_default_weights_dir()]
+    for mod_dir in _mod_install_dirs():
+        candidates.append(mod_dir / "models")
+    for d in candidates:
+        try:
+            if d.is_dir() and any(d.glob("*.pt")):
+                return d
+        except OSError:
+            continue
+    return _default_weights_dir()
 
 
 def find_weights() -> list[Path]:

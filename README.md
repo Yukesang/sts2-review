@@ -65,6 +65,8 @@ data/         generated output (gitignored): runs.jsonl + reviews/ + meta.json +
 
 `STS2_SAVES_DIR` (save root) / `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
 
+Weights lookup: `STS2_MODELS_DIR` wins; otherwise it auto-detects `models_dir` from SpireAdvisor's `SpireAdvisor.config.json`, then SpireAdvisor's default models folder and `<mods>/SpireAdvisor/models`.
+
 ## License
 
 Project code: MIT.

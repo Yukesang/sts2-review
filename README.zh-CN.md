@@ -65,6 +65,8 @@ data/         生成产物（gitignore）：runs.jsonl + reviews/ + meta.json + 
 
 `STS2_SAVES_DIR`（存档根目录）/ `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
 
+权重目录查找：`STS2_MODELS_DIR` 最优先；否则自动探测 SpireAdvisor 的 `SpireAdvisor.config.json` 里的 `models_dir`，再回退到 SpireAdvisor 默认模型目录和 `<mods>/SpireAdvisor/models`。
+
 ## 许可证
 
 本项目代码：MIT。

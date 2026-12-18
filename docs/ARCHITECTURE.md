@@ -191,7 +191,7 @@ vendored 的是 `third_party/spire-advisor/`（MIT，来自 [YuuLuo/spire-adviso
 
 - **只 vendor 了 `server/`（模型 + 推理服务），没有 `mod/`（C# ObsEncoder，游戏内 mod）**。所以「把状态编成 frame」这层是我们自己用 Python 写的（`tables.py` + `frame_encode.py`），不是复用现成宿主代码。
 - 架构分工：`Game(C# ObsEncoder) → OBS frame → TCP 47802 → Python(Tokenizer + SpireNet + UXGuard)`。我们只实现「状态→frame」这一段，其余（Tokenizer/SpireNet/推理/`parse_frame` 校验）都复用 vendored 代码。
-- 模型权重：19M EMA，6 角色（Ironclad/Silent/Defect/Regent/Necrobinder/Fool），在 `~/Library/Application Support/SpireAdvisor/models/`（或 `STS2_MODELS_DIR`），运行时下载、不入库。
+- 模型权重：19M EMA，6 角色（Ironclad/Silent/Defect/Regent/Necrobinder/Fool），运行时下载、不入库。目录自动探测顺序：`STS2_MODELS_DIR` > SpireAdvisor 的 `SpireAdvisor.config.json` 里的 `models_dir` > SpireAdvisor 默认目录（macOS `~/Library/Application Support/SpireAdvisor/models/`、Windows `%LOCALAPPDATA%\SpireAdvisor\models\`）> 本地 `mods/SpireAdvisor/models/`。
 - **词表 pinned v0.115.0**（`vocab/`）。后果：v0.98~v0.114 旧版本里改名/删除的卡（如 `FOLLOW_THROUGH`、`SCARE`、`IRONCLAD`/`REGENT` 遗物）不在词表，会显示原始英文 ID——这是词表固定带来的已知限制，不是 bug。若要补，加一张「旧名→新名」映射即可。
 
 ## 8. 工作流与发布
