@@ -3,4 +3,4 @@
 cd "$(dirname "$0")"
 bash scripts/review.sh
 echo ""
-echo "—— 完成，可关闭此窗口 ——"
+echo "—— 完成，可关闭此窗口 / Done. You can close this window. ——"

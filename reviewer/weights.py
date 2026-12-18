@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 from . import config
+from .i18n import t
 
 RELEASE_API = "https://api.github.com/repos/YuuLuo/spirenet/releases/latest"
 
@@ -65,14 +66,17 @@ def _parse_models_input(raw: str) -> tuple[Path | None, str]:
         except OSError:
             continue
     if path is None:
-        return None, "路径不存在，请重新拖入。"
+        return None, t("路径不存在，请重新拖入。", "Path not found; please try again.")
     folder = path.parent if path.is_file() and path.suffix.lower() == ".pt" else path
     if not folder.is_dir():
-        return None, "这不是文件夹，请重新拖入。"
+        return None, t("这不是文件夹，请重新拖入。", "That is not a folder; please try again.")
     pts = sorted(folder.glob("*.pt"))
     if not pts:
-        return None, "该文件夹第一层没有 .pt 文件，请拖入包含 .pt 的文件夹。"
-    return folder, f"已找到 {len(pts)} 个 .pt：{folder}"
+        return None, t(
+            "该文件夹第一层没有 .pt 文件，请拖入包含 .pt 的文件夹。",
+            "No .pt files in the top level of that folder; please drag a folder that contains .pt files.",
+        )
+    return folder, t(f"已找到 {len(pts)} 个 .pt：{folder}", f"Found {len(pts)} .pt file(s): {folder}")
 
 
 def prompt_models_dir() -> Path | None:
@@ -86,12 +90,13 @@ def prompt_models_dir() -> Path | None:
     except Exception:
         return None
     print()
-    print("[权重] 未找到 .pt 模型文件。")
+    print(t("[权重] 未找到 .pt 模型文件。", "[Weights] No .pt model files found."))
     while True:
-        print("       1. 拖入含 .pt 的文件夹（或 .pt 文件）")
-        print("       2. 自动下载权重")
+        print(t("       1. 拖入含 .pt 的文件夹（或 .pt 文件）",
+                "       1. Drag a folder containing .pt files (or a .pt file) into this window"))
+        print(t("       2. 自动下载权重", "       2. Auto-download weights"))
         try:
-            choice = input("       请选择 [1/2]（直接回车 = 2）: ").strip()
+            choice = input(t("       请选择 [1/2]（直接回车 = 2）: ", "       Choose [1/2] (Enter = 2): ")).strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return None
@@ -99,7 +104,10 @@ def prompt_models_dir() -> Path | None:
             return None
         if choice == "1":
             try:
-                raw = input("       把文件夹拖入本窗口后回车（直接回车返回上一步）: ").strip()
+                raw = input(t(
+                    "       把文件夹拖入本窗口后回车（直接回车返回上一步）: ",
+                    "       Drag the folder into this window and press Enter (Enter = back): ",
+                )).strip()
             except (EOFError, KeyboardInterrupt):
                 print()
                 return None
@@ -114,7 +122,7 @@ def prompt_models_dir() -> Path | None:
         config.save_weights_dir(folder)
         os.environ["STS2_MODELS_DIR"] = str(folder)
         print("      ", msg)
-        print("       已记住这个目录，下次会自动使用。")
+        print(t("       已记住这个目录，下次会自动使用。", "       Saved this folder for future runs."))
         return folder
 
 
@@ -139,7 +147,8 @@ def download_missing(target_dir: Path | None = None, *, only: list[str] | None =
     """下载缺失的权重，返回 (已下载数, 需要数)。"""
     target = Path(target_dir) if target_dir else config.weights_dir()
     if target is None:
-        print("[权重] 无法确定模型目录（请设置 STS2_MODELS_DIR）")
+        print(t("[权重] 无法确定模型目录（请设置 STS2_MODELS_DIR）",
+                "[Weights] Cannot determine the model folder (set STS2_MODELS_DIR)"))
         return 0, 0
     target.mkdir(parents=True, exist_ok=True)
 
@@ -149,17 +158,20 @@ def download_missing(target_dir: Path | None = None, *, only: list[str] | None =
         assets = [a for a in assets if any(w in a[0].upper() for w in want)]
     todo = [(n, u, s) for (n, u, s) in assets if not (target / n).exists()]
     if not todo:
-        print(f"[权重] 已齐全（{len(assets)} 个 .pt 都在 {target}）")
+        print(t(f"[权重] 已齐全（{len(assets)} 个 .pt 都在 {target}）",
+                f"[Weights] All present ({len(assets)} .pt files in {target})"))
         return 0, 0
 
     total = sum(s for _, _, s in todo)
-    print(f"[权重] 需下载 {len(todo)} 个，共 {total / 1024 / 1024:.0f} MB → {target}")
+    print(t(f"[权重] 需下载 {len(todo)} 个，共 {total / 1024 / 1024:.0f} MB → {target}",
+            f"[Weights] Need to download {len(todo)} file(s), {total / 1024 / 1024:.0f} MB total → {target}"))
     op = _opener()
     got = 0
     for name, url, size in todo:
         dest = target / name
         tmp = target / (name + ".part")
-        print(f"  下载 {name}（{size / 1024 / 1024:.0f} MB）...")
+        print(t(f"  下载 {name}（{size / 1024 / 1024:.0f} MB）...",
+                f"  Downloading {name} ({size / 1024 / 1024:.0f} MB)..."))
         try:
             req = urllib.request.Request(
                 url, headers={"User-Agent": "sts2-review", "Accept": "application/octet-stream"}
@@ -180,7 +192,7 @@ def download_missing(target_dir: Path | None = None, *, only: list[str] | None =
             tmp.rename(dest)
             got += 1
         except Exception as e:
-            print(f"    ✗ 失败：{e}")
+            print(t(f"    ✗ 失败：{e}", f"    ✗ Failed: {e}"))
             if tmp.exists():
                 tmp.unlink()
     return got, len(todo)

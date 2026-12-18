@@ -196,7 +196,7 @@ vendored 的是 `third_party/spire-advisor/`（MIT，来自 [YuuLuo/spire-adviso
 
 ## 8. 工作流与发布
 
-**命令**（`review.py`，用 SpireAdvisor 的 venv python 跑）：
+**命令**（`review.py`，用 SpireAdvisor 的 Python 跑；支持 venv 与 Windows 便携版 py311）：
 
 | 命令 | 作用 |
 | --- | --- |

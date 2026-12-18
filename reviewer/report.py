@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from . import config
+from .i18n import t
 
 
 def build_texts() -> dict[str, str]:
@@ -40,10 +41,11 @@ def build_report(out: Path | None = None) -> Path:
 
     out = Path(out) if out else data / "report.html"
     out.write_text(html, encoding="utf-8")
-    print(f"[报告] 生成 {out}（{out.stat().st_size / 1024 / 1024:.1f} MB）")
+    print(t(f"[报告] 生成 {out}（{out.stat().st_size / 1024 / 1024:.1f} MB）",
+            f"[Report] generated {out} ({out.stat().st_size / 1024 / 1024:.1f} MB)"))
     return out
 
 
 if __name__ == "__main__":
     p = build_report()
-    print(f"双击即可打开: {p}")
+    print(t(f"双击即可打开: {p}", f"Double-click to open: {p}"))

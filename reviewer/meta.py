@@ -6,6 +6,7 @@ import json
 import re
 
 from . import config
+from .i18n import t
 VOCAB_DIR = config.vocab_dir()
 
 
@@ -104,7 +105,8 @@ def run() -> int:
     out = config.data_dir() / "meta.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"写入 {out}  ({out.stat().st_size / 1024:.0f} KB)")
+    print(t(f"写入 {out}  ({out.stat().st_size / 1024:.0f} KB)",
+            f"Wrote {out} ({out.stat().st_size / 1024:.0f} KB)"))
     return 0
 
 

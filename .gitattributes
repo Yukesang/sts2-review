@@ -4,6 +4,8 @@
 # GitHub source archives. Keep .bat content ASCII-only.
 *.bat -text
 *.cmd -text
+# PowerShell helper keeps its UTF-8 BOM + CRLF bytes.
+*.ps1 -text
 
 # Shell entry points must stay LF.
 *.sh text eol=lf

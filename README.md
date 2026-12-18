@@ -26,6 +26,7 @@ Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick
 - **Full version coverage**: runs from v0.98.x through v0.115.x can all be reviewed together (card IDs are stable across versions), so old saves aren't lost after a game update.
 - **Six decision types**: card picks, events, relic choices, potion choices, rest sites, and shops (including the opening blessing and shop card/relic/potion purchases & removal).
 - **Per-decision win-rate curve**: every hand shows the full-run win-rate curve, marking where your win rate lands after this move and the final win/loss outcome.
+- **Bilingual CLI**: console messages show Chinese and English together; the dashboard still has its own language switch.
 
 ## Install (once)
 
@@ -34,6 +35,7 @@ Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick
 
 > You can also just double-click `review.command`; missing weights are downloaded on the first run.
 > If accessing GitHub requires a proxy, it reuses git's `http.proxy` (or the `https_proxy` env var).
+> On Windows, both SpireAdvisor's `venv` and its portable Python (`%USERPROFILE%\.spireadvisor\py311`) are detected.
 > **No impact on the vanilla game**: after installing SpireAdvisor and enabling it once (so its Python/torch env is ready), you can disable it under in-game **Settings → Mods** and play normally. The review tool does not need the mod to be enabled — it only reads game saves and uses the already-installed env and weights.
 
 ## Usage (every time)

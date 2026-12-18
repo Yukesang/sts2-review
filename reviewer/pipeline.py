@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from . import config
+from .i18n import t
 from .vocab import Vocab
 from .reconstruct import RunReconstructor
 from .tables import StateToTables, build_decision_frame
@@ -63,7 +64,7 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
     try:
         run = json.loads(run_file.read_text(encoding="utf-8"))
     except Exception as e:
-        print(f"  [跳过] {run_file.name}: 解析失败 {e}")
+        print(t(f"  [跳过] {run_file.name}: 解析失败 {e}", f"  [skip] {run_file.name}: parse failed {e}"))
         return "fail"
     rec = RunReconstructor(run, max_upgrade=st.max_upgrade)
     run_id = f"{run_file.stem}-{rec.build_id}"
@@ -88,7 +89,7 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
             frame = build_decision_frame(p, st, vocab_hash=VOCAB_HASH, catalog_hash=CATALOG_HASH, step_id=seq)
             resp = client.infer(seq, run_id, frame)
         except Exception as e:
-            print(f"  [infer 失败] {run_id} #{p['floor']}: {e}")
+            print(t(f"  [infer 失败] {run_id} #{p['floor']}: {e}", f"  [infer failed] {run_id} #{p['floor']}: {e}"))
             continue
         actions = resp.get("actions", [])
         if not actions:
@@ -179,7 +180,8 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
             "game_version": rec.build_id, "source": "run-reconstruction",
             "schema_version": 1, "file": f"reviews/{run_id}.jsonl",
         }, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print(f"  ✓ {run_file.name} ({rec.build_id}, {rec.character}) → {seq} 个决策点")
+    print(t(f"  ✓ {run_file.name} ({rec.build_id}, {rec.character}) → {seq} 个决策点",
+            f"  ✓ {run_file.name} ({rec.build_id}, {rec.character}) → {seq} decisions"))
     return "ok"
 
 
@@ -241,7 +243,8 @@ def run(files: list[Path] | None = None, *, out_dir: Path | None = None, limit: 
     vocab = Vocab.load(vocab_dir)
     st = StateToTables(vocab_dir)
 
-    print(f"共 {len(files)} 个 .run 文件，已处理 {len(done)} 个，本次增量 {new_count} 个")
+    print(t(f"共 {len(files)} 个 .run 文件，已处理 {len(done)} 个，本次增量 {new_count} 个",
+            f"{len(files)} .run files: {len(done)} already processed, {new_count} new"))
     with AdvisorClient(host, port or config.SERVER_PORT) as client:
         for f in pending:
             res = process_run(f, st, vocab, client, out_dir, force=force)
@@ -249,7 +252,10 @@ def run(files: list[Path] | None = None, *, out_dir: Path | None = None, limit: 
             if res in ("ok", "empty"):
                 done.add(f.stem)
     manifest.write_text(json.dumps(sorted(done), ensure_ascii=False), encoding="utf-8")
-    print(f"完成：新增 {stats['ok']}，跳过 {stats['skip']}，无决策 {stats['empty']}，失败 {stats['fail']}。输出: {out_dir}")
+    print(t(
+        f"完成：新增 {stats['ok']}，跳过 {stats['skip']}，无决策 {stats['empty']}，失败 {stats['fail']}。输出: {out_dir}",
+        f"Done: new {stats['ok']}, skipped {stats['skip']}, empty {stats['empty']}, failed {stats['fail']}. Output: {out_dir}",
+    ))
     return stats
 
 

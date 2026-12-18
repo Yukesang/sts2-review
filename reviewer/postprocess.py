@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from . import config
+from .i18n import t
 VOCAB_DIR = config.vocab_dir()
 
 
@@ -153,7 +154,8 @@ def run() -> int:
             r["character"] = char_zh(raw)
             r["character_en"] = char_en(raw)
         rf.write_text("\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in runs) + "\n", encoding="utf-8")
-    print(f"后处理完成（中英双语），event_vars 补了 {n} 条")
+    print(t(f"后处理完成（中英双语），event_vars 补了 {n} 条",
+            f"Postprocess done (bilingual labels); filled event_vars for {n} entries"))
     return 0
 
 

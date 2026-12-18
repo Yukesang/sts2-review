@@ -4,7 +4,7 @@
   STS2_SAVES_DIR   游戏存档根目录（含 steam/ 子目录）
   STS2_VOCAB_DIR   vocab 目录
   STS2_MODELS_DIR  模型权重 .pt 目录（默认自动探测 SpireAdvisor mod 配置/目录）
-  STS2_PYTHON      SpireAdvisor 的 venv python
+  STS2_PYTHON      SpireAdvisor 的 Python（venv 或 Windows 便携版 py311）
   STS2_DATA_DIR    输出 data 目录
   STS2_PORT        推理服务端口（默认 47802）
 """
@@ -95,11 +95,13 @@ def find_run_files() -> list[Path]:
 
 
 def venv_python() -> Path | None:
-    """SpireAdvisor 的 venv python（含 torch + numpy）。"""
+    """SpireAdvisor 的 Python（venv 或 Windows 便携版 py311，含 torch + numpy）。"""
     home = Path.home()
     candidates: list[Path] = []
     if sys.platform == "win32":
         candidates.append(home / ".spireadvisor" / "venv" / "Scripts" / "python.exe")
+        # SpireAdvisor 在没有系统 Python 时会把依赖装进便携版 py311，而不是创建 venv
+        candidates.append(home / ".spireadvisor" / "py311" / "python.exe")
     else:
         candidates.append(home / ".spireadvisor" / "venv" / "bin" / "python")
     env = os.environ.get("STS2_PYTHON")
