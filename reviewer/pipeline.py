@@ -37,6 +37,27 @@ def label_for(vocab: Vocab, st: StateToTables, cand_id: str, table: str | None) 
     return cand_id
 
 
+def _run_character(path: Path) -> str | None:
+    """读 .run 的 players[0].character，用于按角色分组处理；失败返回 None。"""
+    try:
+        run = json.loads(Path(path).read_text(encoding="utf-8"))
+        return run["players"][0].get("character") or None
+    except Exception:
+        return None
+
+
+def group_by_character(files: list[Path]) -> list[Path]:
+    """按角色分组（组间按首次出现顺序，组内保持原顺序），减少推理侧模型重载。"""
+    groups: dict[str | None, list[Path]] = {}
+    for f in files:
+        p = Path(f)
+        groups.setdefault(_run_character(p), []).append(p)
+    out: list[Path] = []
+    for ch in groups:
+        out.extend(groups[ch])
+    return out
+
+
 def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: AdvisorClient, out_dir: Path, *, force: bool = False) -> str:
     """处理一局，返回 "ok" / "skip" / "empty" / "fail"。"""
     try:
@@ -203,26 +224,30 @@ def run(files: list[Path] | None = None, *, out_dir: Path | None = None, limit: 
 
     if files is None:
         files = config.find_run_files()
+    files = [Path(f) for f in files]
     if limit:
         files = files[:limit]
+
+    stats = {"ok": 0, "skip": 0, "empty": 0, "fail": 0}
+    new_count = sum(1 for f in files if f.stem not in done)
+    if force:
+        pending = list(files)
+    else:
+        pending = [f for f in files if f.stem not in done]
+        stats["skip"] = len(files) - len(pending)
+    pending = group_by_character(pending)  # 同角色连续跑，避免反复 torch.load 权重
 
     vocab_dir = config.vocab_dir()
     vocab = Vocab.load(vocab_dir)
     st = StateToTables(vocab_dir)
 
-    stats = {"ok": 0, "skip": 0, "empty": 0, "fail": 0}
-    new_count = sum(1 for f in files if Path(f).stem not in done)
     print(f"共 {len(files)} 个 .run 文件，已处理 {len(done)} 个，本次增量 {new_count} 个")
     with AdvisorClient(host, port or config.SERVER_PORT) as client:
-        for f in files:
-            stem = Path(f).stem
-            if not force and stem in done:
-                stats["skip"] += 1
-                continue
-            res = process_run(Path(f), st, vocab, client, out_dir, force=force)
+        for f in pending:
+            res = process_run(f, st, vocab, client, out_dir, force=force)
             stats[res] = stats.get(res, 0) + 1
             if res in ("ok", "empty"):
-                done.add(stem)
+                done.add(f.stem)
     manifest.write_text(json.dumps(sorted(done), ensure_ascii=False), encoding="utf-8")
     print(f"完成：新增 {stats['ok']}，跳过 {stats['skip']}，无决策 {stats['empty']}，失败 {stats['fail']}。输出: {out_dir}")
     return stats

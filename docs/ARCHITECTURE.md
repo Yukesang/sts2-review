@@ -39,7 +39,7 @@
 ```
 review.py
  ├─ start_server()              # 47802 未监听则启动 advisor_server.py
- ├─ pipeline.run()              # 扫 .run → 逐个 process_run（增量：跳过已处理局）
+ ├─ pipeline.run()              # 扫 .run → 按角色分组 → 逐个 process_run（增量：跳过已处理局；同角色连续跑减少模型重载）
  │    └─ process_run()
  │         ├─ RunReconstructor(run).reconstruct()   # .run → 决策点（§3/§4/§6）
  │         ├─ StateToTables.build(point)            # 决策点 → 16 表（§5）
