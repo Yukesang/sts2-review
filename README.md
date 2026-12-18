@@ -65,7 +65,7 @@ data/         generated output (gitignored): runs.jsonl + reviews/ + meta.json +
 
 `STS2_SAVES_DIR` (save root) / `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
 
-Weights lookup: `STS2_MODELS_DIR` wins; otherwise it auto-detects `models_dir` from SpireAdvisor's `SpireAdvisor.config.json`, then SpireAdvisor's default models folder and `<mods>/SpireAdvisor/models`. If none is found in an interactive terminal, it asks you to drag a folder containing `.pt` files into the window; the chosen folder is remembered in `~/.spireadvisor/sts2-review.json`.
+Weights lookup: `STS2_MODELS_DIR` wins; otherwise it auto-detects `models_dir` from SpireAdvisor's `SpireAdvisor.config.json`, then SpireAdvisor's default models folder and `<mods>/SpireAdvisor/models`. If none is found in an interactive terminal, it offers a choice: 1) drag a folder containing `.pt` files (or a `.pt` file) into the window, or 2) auto-download weights. The chosen folder is remembered in `~/.spireadvisor/sts2-review.json`.
 
 ## License
 

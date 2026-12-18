@@ -47,8 +47,39 @@ def _opener() -> urllib.request.OpenerDirector:
     return urllib.request.build_opener()
 
 
+def _parse_models_input(raw: str) -> tuple[Path | None, str]:
+    """把拖入/输入的路径文本解析成含 .pt 的目录；失败返回 (None, 错误消息)。"""
+    text = raw.strip()
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
+        text = text[1:-1]
+    candidates = [text]
+    if sys.platform != "win32" and "\\" in text:
+        candidates.append(re.sub(r"\\(.)", r"\1", text))
+    path = None
+    for cand in candidates:
+        p = Path(cand).expanduser()
+        try:
+            if p.exists():
+                path = p
+                break
+        except OSError:
+            continue
+    if path is None:
+        return None, "路径不存在，请重新拖入。"
+    folder = path.parent if path.is_file() and path.suffix.lower() == ".pt" else path
+    if not folder.is_dir():
+        return None, "这不是文件夹，请重新拖入。"
+    pts = sorted(folder.glob("*.pt"))
+    if not pts:
+        return None, "该文件夹第一层没有 .pt 文件，请拖入包含 .pt 的文件夹。"
+    return folder, f"已找到 {len(pts)} 个 .pt：{folder}"
+
+
 def prompt_models_dir() -> Path | None:
-    """终端交互兜底：让用户把含 .pt 的文件夹直接拖进当前窗口；成功后记住目录。"""
+    """终端交互兜底：选择「拖入含 .pt 的文件夹」或「自动下载权重」。
+
+    返回用户选择的权重目录；返回 None 时调用方继续自动下载。
+    """
     try:
         if not sys.stdin.isatty():
             return None
@@ -56,44 +87,33 @@ def prompt_models_dir() -> Path | None:
         return None
     print()
     print("[权重] 未找到 .pt 模型文件。")
-    print("       可以把包含 .pt 的文件夹直接拖入本窗口，然后按回车（直接回车 = 自动下载）。")
     while True:
+        print("       1. 拖入含 .pt 的文件夹（或 .pt 文件）")
+        print("       2. 自动下载权重")
         try:
-            raw = input("       模型文件夹: ").strip()
+            choice = input("       请选择 [1/2]（直接回车 = 2）: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return None
-        if not raw:
+        if not choice or choice == "2":
             return None
-        text = raw
-        if len(text) >= 2 and text[0] == text[-1] and text[0] in ("'", '"'):
-            text = text[1:-1]
-        candidates = [text]
-        if sys.platform != "win32" and "\\" in text:
-            candidates.append(re.sub(r"\\(.)", r"\1", text))
-        path = None
-        for cand in candidates:
-            p = Path(cand).expanduser()
+        if choice == "1":
             try:
-                if p.exists():
-                    path = p
-                    break
-            except OSError:
+                raw = input("       把文件夹拖入本窗口后回车（直接回车返回上一步）: ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return None
+            if not raw:
                 continue
-        if path is None:
-            print("       路径不存在，请重新拖入。")
-            continue
-        folder = path.parent if path.is_file() and path.suffix.lower() == ".pt" else path
-        if not folder.is_dir():
-            print("       这不是文件夹，请重新拖入。")
-            continue
-        pts = sorted(folder.glob("*.pt"))
-        if not pts:
-            print("       该文件夹第一层没有 .pt 文件，请拖入包含 .pt 的文件夹。")
+        else:
+            raw = choice  # 允许直接在第一层提示拖入路径
+        folder, msg = _parse_models_input(raw)
+        if folder is None:
+            print("      ", msg)
             continue
         config.save_weights_dir(folder)
         os.environ["STS2_MODELS_DIR"] = str(folder)
-        print(f"       已找到 {len(pts)} 个 .pt：{folder}")
+        print("      ", msg)
         print("       已记住这个目录，下次会自动使用。")
         return folder
 
