@@ -1,0 +1,10 @@
+# Windows batch files are stored with raw CRLF bytes: cmd.exe mishandles LF-only
+# batch files and decodes UTF-8 text with the legacy OEM code page (GBK/CP936 on
+# Chinese Windows). `-text` keeps the committed bytes untouched in checkouts and
+# GitHub source archives. Keep .bat content ASCII-only.
+*.bat -text
+*.cmd -text
+
+# Shell entry points must stay LF.
+*.sh text eol=lf
+*.command text eol=lf
