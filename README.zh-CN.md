@@ -1,6 +1,6 @@
 # sts2-review · 杀戮尖塔2 复盘系统
 
-> **版本 v0.4.7** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [English](./README.md)
+> **版本 v0.4.8** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [English](./README.md)
 
 用 [SpireNet](https://github.com/YuuLuo/spirenet) AI 判断《杀戮尖塔2》里每一处**抓牌 / 事件 / 选遗物 / 选药水 / 休息 / 商店**决策是否正确：自动读取本地游戏历史存档、本地推理，生成可交互复盘看板（**对局复盘 / 统计看板 / 卡牌偏好**）。
 
