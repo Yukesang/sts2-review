@@ -9,6 +9,7 @@
     python review.py --limit 2    # 只跑最新 2 局（测试）
     python review.py --no-open    # 不自动打开浏览器
     python review.py --skip-infer # 跳过推理，只做后处理+meta+报告
+    python review.py --install    # 只检查/选择/下载模型权重（Windows 安装脚本用）
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from reviewer import config
 from reviewer import pipeline, postprocess, meta, report
 from reviewer.i18n import t
-from reviewer.weights import download_missing, prompt_models_dir
+from reviewer.weights import download_missing, prompt_models_dir, ensure_weights
 
 
 def _port_open(host: str, port: int) -> bool:
@@ -106,9 +107,12 @@ def main() -> int:
     ap.add_argument("--no-open", action="store_true", help=t("不自动打开浏览器", "do not open the browser automatically"))
     ap.add_argument("--port", type=int, default=None)
     ap.add_argument("--skip-infer", action="store_true", help=t("跳过推理，只做后处理+meta+报告", "skip inference; only run postprocess + meta + report"))
+    ap.add_argument("--install", action="store_true", help=t("只检查/选择/下载模型权重", "only check/choose/download model weights"))
     args = ap.parse_args()
 
     port = args.port or config.SERVER_PORT
+    if args.install:
+        return ensure_weights()
 
     if not args.skip_infer:
         pending = pipeline.pending_files()

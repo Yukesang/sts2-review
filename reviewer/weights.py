@@ -201,17 +201,34 @@ def download_missing(target_dir: Path | None = None, *, only: list[str] | None =
     return got, len(todo)
 
 
+def ensure_weights(only: list[str] | None = None) -> int:
+    """检查/选择权重；返回 0=可用，1=失败。
+
+    本地已有 .pt 时直接使用，不访问 GitHub；没有时先弹菜单（拖入/自动下载）。
+    用户拖入的目录只要含 .pt 就立即成功返回，后续不再联网下载。
+    """
+    found = config.find_weights()
+    if found:
+        print(t(f"[权重] 本地已有 {len(found)} 个 .pt：{config.weights_dir()}",
+                f"[Weights] Using {len(found)} local .pt file(s): {config.weights_dir()}"))
+        return 0
+    selected = prompt_models_dir()
+    if selected is not None and config.find_weights():
+        print(t(f"[权重] 使用手动选择的目录：{selected}",
+                f"[Weights] Using the manually selected folder: {selected}"))
+        return 0
+    got, need = download_missing(only=only)
+    if need == 0 or got > 0:
+        return 0
+    return 1
+
+
 def main() -> int:
     only = None
     if "--only" in sys.argv:
         i = sys.argv.index("--only")
         only = sys.argv[i + 1:]
-    if not config.find_weights():
-        prompt_models_dir()
-    got, need = download_missing(only=only)
-    if need == 0 or got > 0:
-        return 0
-    return 1
+    return ensure_weights(only=only)
 
 
 if __name__ == "__main__":

@@ -21,7 +21,8 @@ if not exist "%ROOT%\reviewer\pipeline.py" (
   pause
   exit /b 1
 )
-set "PYTHONPATH=%ROOT%;%PYTHONPATH%"
+rem SpireAdvisor portable Python is embeddable and may ignore PYTHONPATH;
+rem review.py inserts its own folder into sys.path.
 set "PYTHONUTF8=1"
 
 set "PY="

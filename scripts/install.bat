@@ -21,7 +21,9 @@ if not exist "%ROOT%\reviewer\weights.py" (
   pause
   exit /b 1
 )
-set "PYTHONPATH=%ROOT%;%PYTHONPATH%"
+rem SpireAdvisor portable Python is embeddable and may ignore PYTHONPATH.
+rem The inline launcher below inserts the project root into sys.path itself.
+set "REVIEWER_ROOT=%ROOT%"
 set "PYTHONUTF8=1"
 
 set "PY="
@@ -44,7 +46,7 @@ if not exist "%PY%" (
 echo   [OK] Python: %PY%
 echo   [..] Project: %ROOT%
 echo   [..] Checking / downloading model weights...
-"%PY%" -m reviewer.weights
+"%PY%" -c "import os,sys,runpy; sys.path.insert(0, os.environ['REVIEWER_ROOT']); runpy.run_module('reviewer.weights', run_name='__main__')"
 if errorlevel 1 (
   echo   [MISSING] Weight download failed.
   echo             Download .pt files from https://github.com/YuuLuo/spirenet/releases

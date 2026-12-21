@@ -261,6 +261,7 @@ def weights_candidates() -> list[Path]:
     seen: set[str] = set()
     add(_default_weights_dir())
     add(home / ".spireadvisor" / "models")
+    add(ROOT / "models")
     if sys.platform == "win32":
         local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
         appdata = Path(os.environ.get("APPDATA") or (home / "AppData" / "Roaming"))
