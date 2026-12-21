@@ -1,6 +1,6 @@
 # sts2-review · Slay the Spire 2 Replay Review
 
-> **Version v0.4.5** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [中文](./README.zh-CN.md)
+> **Version v0.4.6** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [中文](./README.zh-CN.md)
 
 Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick / event / relic / potion / rest / shop** decision in *Slay the Spire 2*: automatically reads your local game history, runs inference locally, and generates an interactive review dashboard (**Run Review / Stats / Card Preference**).
 
@@ -68,6 +68,10 @@ data/         generated output (gitignored): runs.jsonl + reviews/ + meta.json +
 `STS2_SAVES_DIR` (save root) / `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
 
 Weights lookup: `STS2_MODELS_DIR` wins; otherwise it auto-detects `models_dir` from SpireAdvisor's `SpireAdvisor.config.json`, then SpireAdvisor's default models folder and `<mods>/SpireAdvisor/models`. If none is found in an interactive terminal, it offers a choice: 1) drag a folder containing `.pt` files (or a `.pt` file) into the window, or 2) auto-download weights. The chosen folder is remembered in `~/.spireadvisor/sts2-review.json`.
+
+## Acknowledgments
+
+- Bilibili user **剁椒也太辣了吧** for reporting the "?"-node floor truncation, the wrong card-removal AI pick, and the Windows launcher issues.
 
 ## License
 

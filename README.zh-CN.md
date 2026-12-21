@@ -1,6 +1,6 @@
 # sts2-review · 杀戮尖塔2 复盘系统
 
-> **版本 v0.4.5** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [English](./README.md)
+> **版本 v0.4.6** · [Releases](https://github.com/Yukesang/sts2-review/releases) · [English](./README.md)
 
 用 [SpireNet](https://github.com/YuuLuo/spirenet) AI 判断《杀戮尖塔2》里每一处**抓牌 / 事件 / 选遗物 / 选药水 / 休息 / 商店**决策是否正确：自动读取本地游戏历史存档、本地推理，生成可交互复盘看板（**对局复盘 / 统计看板 / 卡牌偏好**）。
 
@@ -68,6 +68,10 @@ data/         生成产物（gitignore）：runs.jsonl + reviews/ + meta.json + 
 `STS2_SAVES_DIR`（存档根目录）/ `STS2_VOCAB_DIR` / `STS2_MODELS_DIR` / `STS2_PYTHON` / `STS2_DATA_DIR` / `STS2_PORT`
 
 权重目录查找：`STS2_MODELS_DIR` 最优先；否则自动探测 SpireAdvisor 的 `SpireAdvisor.config.json` 里的 `models_dir`，再回退到 SpireAdvisor 默认模型目录和 `<mods>/SpireAdvisor/models`。如果仍未找到，交互终端会给出两个选项：1 拖入含 `.pt` 的文件夹（或 `.pt` 文件），2 自动下载权重；选择结果会记在 `~/.spireadvisor/sts2-review.json`。
+
+## 致谢
+
+- B站用户 **剁椒也太辣了吧**：反馈「?」节点复盘楼层截断、删牌 AI 首选推荐错牌、Windows 一键启动共三个问题。
 
 ## 许可证
 
