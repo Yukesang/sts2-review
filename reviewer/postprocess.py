@@ -51,7 +51,10 @@ def run() -> int:
 
         def base_name(cid):
             if cid.startswith("CARD."):
-                return T.get("cards", {}).get(f"{cid[5:]}.title", cid[5:])
+                raw = cid[5:]
+                plus = raw[len(raw.rstrip("+")):]
+                base = raw.rstrip("+")
+                return T.get("cards", {}).get(f"{base}.title", base) + plus
             if cid.startswith("RELIC."):
                 return T.get("relics", {}).get(f"{cid[6:]}.title", cid[6:])
             if cid.startswith("POTION."):

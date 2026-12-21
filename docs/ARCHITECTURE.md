@@ -168,11 +168,37 @@ kind → 编码映射（`tables.py::build`）：
 - **休息站排除 MEND**：`MEND`（联机「治疗队友」）在单人局无法编码——模型 tokenize 有 `target != seat` 断言，单座位时必然失败。故从 rest 候选里排除；其余 HEAL/SMITH/DIG/COOK/HATCH/LIFT/CLONE/EVOLVE/KINDLE/RESTORE 正常。
 - **药水奖励用 REWARD，不是 EVENT**：战斗奖励的药水是 `Kind.REWARD` 屏，`OptionKind.REWARD_ITEM` + `KEY_ID=RewardType.Potion`（vocab id 5）+ `REF→POTIONS`，跳过 = `Verb.PROCEED`。曾误用 EVENT，policy 走错分支、把药水当事件选项评估，导致「有空位也不拿」。
 - **满槽补 DISCARD_POTION**：当 `owned >= slots`（药水槽满）时，额外给每个已拥有药水补一个 `Verb.DISCARD_POTION` 动作行（SRC→POTIONS 表对应行），使动作空间与训练分布一致——SpireAdvisor `cycle.py::dominated_potion_discard_rows` 判定「REWARD 屏有药水 offer 时丢弃是合法、非支配的」。pipeline 把这些行映射成 `DISCARD.POTION.X` 候选（label「丢弃·X」）。槽未满时不补（空槽丢药水无意义，会被支配）。
-- **`card_select` 编码**：`GLOBAL[KIND]=CARD_SELECT` + `GLOBAL[KIND_SUB]=CardSelectSub` + `SEL_MIN/SEL_MAX=1`；候选牌进 `CARDS` 表 `Zone.CHOICE`（pos 0..N-1），每个候选一个 `ACTIONS` 行 `SELECT_CARD`。policy 输出 = 每行一个 logit，最高分即「该选哪张」。
-- **删牌规则基准（removal-ratings.json）**：`removal` 子类型额外给每个候选打 `removal_class`（诅咒/初始打击/初始防御/其他）+ `removal_rating`（评分），并算 `rule_pick_id` = SpireAdvisor 固定删牌规则（诅咒 > 初始打击 > 初始防御 > 最低评分，tie-break 低卡 id）的「应删牌」，作为玩家/AI 之外的规则基准。数据来自 vendored `vocab/removal-ratings.json`（700 张评分 + 分类，`dropped` 含旧名 BANISH）。注：PaelsTooth（`SEL_MAX==5` 的「吃牌返还升级」）不是永久删牌，规则不适用，属已知近似。
+- **`card_select` 编码**：`GLOBAL[KIND]=CARD_SELECT` + `GLOBAL[KIND_SUB]=CardSelectSub` + `SEL_MIN/SEL_MAX=1` + `SEL_FLAGS=Cancelable` + `PROMPT_KEY=card_selection/TO_{REMOVE,UPGRADE,TRANSFORM}`；候选按牌组内容类（card_id + 升级等级）合并，`CARDS` 的 `Zone.CHOICE` 行用 `pos=-1`、`count=类张数`、`link=对应 DECK 行`、`aux=PileType.Deck`，每个候选一个 `ACTIONS` 行 `SELECT_CARD`，再加一个 `CANCEL` 行。卡片行补齐 `KEYWORD_BITS`/`COST_FLAGS`/`STAR_COST` 和 catalog printed `VARS`（伤害/格挡/能力值）。policy 输出 = 每行一个 logit，最高分即「该选哪张」。
+- **删牌规则基准（removal-ratings.json）**：`removal` 子类型额外给每个候选打 `removal_class`（诅咒/初始打击/初始防御/其他）+ `removal_rating`（评分），并算 `rule_pick_id` = SpireAdvisor 固定删牌规则（诅咒 > 初始打击 > 初始防御 > 最低评分，tie-break 低卡 id）的「应删牌」，排序键与 vendored `spire/removal.py::RemovalRule.choose` 一致。数据来自 vendored `vocab/removal-ratings.json`（700 张评分 + 分类，`dropped` 含旧名 BANISH）。**注意：`rule_pick_id` 只是「规则基准」，不覆盖 `ai_pick_id`**；`ai_pick_id` 始终取服务端 actions 里概率最高项，以还原实时 SpireAdvisor 的推荐。是否强制走规则取决于 checkpoint 的 `rules_mode`：`mask`/`teach` 时服务端会把合法集压成规则行（此时概率最高项自然就是规则牌）；`free` 时（当前 6 个权重都是 free）服务端只把 `rule_row` 放进 `status`、不屏蔽其他行，而 mod 只读 actions 首位、不读 `status.rule_row`，所以实时推荐仍是模型 policy。**候选集过滤**：删牌候选要排除带 `Eternal` 关键词的卡（进阶之灾 ASCENDERS_BANE 等 7 张，不可移除）——`tables.py` 从 catalog 的 `keywords` 读 Eternal 集合，经 `removable()` 传给 `reconstruct.py` 的删牌候选生成；否则候选集与游戏内可选牌不一致。注：PaelsTooth（`SEL_MAX==5` 的「吃牌返还升级」）不是永久删牌，规则不适用，属已知近似。
 - **`step_id` 必须唯一（= 决策序号 seq，不是 floor）**：frame 的 `HEADER[STEP_ID]` 与 `EPISODE_ID` 组成 server 端响应缓存键。同一层有多个决策（选卡/药水/遗物…），若 `step_id=floor` 会撞缓存——第二个决策直接拿到第一个的缓存响应（曾出现「药水不拿」：其实拿到了同一层「选卡」的 4 个动作 logit）。`pipeline.py` 里用 `step_id=seq`。
 - **自检**：每个 frame 用模型自带的 `proto.parse_frame` 校验（`tables.py` 自测 / pipeline 前置），保证字节合法。
 - 标签（中英双语）在 `postprocess.py` 生成：卡/遗物/药水走 vocab 前缀，事件走 `events` 表，修改器开局走 `modifiers` 表，休息站走 `rest_site_ui` 表。
+
+### 与游戏内输入的一致性（重要边界）
+
+离线复盘**不是**逐字节还原游戏内的 OBS frame——C# ObsEncoder 我们没 vendor（见 §7），只自己写了「状态→frame」这一段，因此离线 frame 是**稀疏近似**：只填决策相关的表，其余置空。
+
+**填了（7/16 基础表）**：`SEATS`（血量/金币/药水槽）、`CARDS`（牌组 + OFFER/CHOICE 区，含关键词/费用/印刷数值）、`VARS`（卡牌 printed 变量；事件动态变量仍空）、`RELICS`、`POTIONS`、`OPTIONS`、`ACTIONS`。
+
+**置空/未完整（9/16 基础表 + 全部 16 张 trailer；VARS 仅填了卡牌行）**：
+
+| 置空 | 内容 | 对局外决策的影响 |
+| --- | --- | --- |
+| `MAP_NODES` / `MAP_EDGES` | 地图结构、路线、可达性 | 无（复盘不评路线） |
+| `VARS`（仅卡牌行已填） | 事件/遗物等动态变量（`HpLoss`/`RandomCard`…）仍为空 | 事件选项有（见下） |
+| `ARROWS`/`CELLS`/`CREATURES`/`INTENTS`/`ORBS`/`POWERS` | 战斗状态 | 无（复盘不评战斗） |
+| `REFS` | 结构化引用 | 轻微 |
+| 16 张 trailer（`FORECAST`/`CALC`/`STRUCT_REF`/`PUB_V2`/`CALC5`/`CALC6`） | 引擎推演量（伤害/抽牌预测等） | 无（战斗推演） |
+
+`GLOBAL` 也只设了 `KIND`/`KIND_SUB`/`SEL_*`/`ASCENSION`/`ACT_INDEX`/`ACT_FLOOR`/`TOTAL_FLOOR`，其余（`MAP_ROWS`/`EVENT_ID`/`BOSS_ENCOUNTER` 等）全 0。
+
+**事件仍受 `VARS` 为空影响**：vendored `tokenize.py` 会把 VARS 行池化进其 owner（`option` token），即事件选项的动态数值靠 VARS 表注入。卡牌 printed 变量已经补上，但事件选项的 VARS 仍空 → 事件选项只按静态文案做**泛化评估**（不知道具体数值）。例如滑脚木桥「跨越」：游戏内会看到 `RandomCard=打击`，离线只看到「移除 {RandomCard}」。对没有动态变量的事件无影响；对带随机/动态数值的事件，离线评估比游戏内更模糊。这也解释了 `postprocess.py` 为何要把 `reroll_vars` 从 event_vars 里丢掉（见 `event_quirks.py`）。
+
+**为什么可以接受**：`tables.py` 注释记录作者做过 spike，结论是「地图/VARS/trailer 置空不影响 AI 对局外决策的推荐」。逻辑上自洽——置空的内容全是**战斗**或**路线**才用得上的，而复盘只评局外决策（抓牌/事件/商店/休息/遗物）。**但 spike 数据不在本仓库**，无法独立复现。**反过来**：若未来要做战斗复盘（需 `FORECAST`/`CALC` trailer 才能推伤害）或路线复盘（需 `MAP` 表），这个近似就不成立，必须把对应表填上。
+
+**已补的卡片/选牌编码**（`tables.py::_card_row` / `_card_var_rows` / `card_select`）：卡片行补了 `KEYWORD_BITS`、`COST_FLAGS`、`STAR_COST`、printed `VARS`（`VAR_OFF/VAR_CNT`）；`card_select` 候选按 `(card_id, 升级等级)` 分组，补 `pos=-1/count/link/aux`、`CANCEL` 动作、`N_SEATS`/`ACTING_SEAT`/`SEL_FLAGS`/`PROMPT_KEY`；`reconstruct.py` 的 removed/transformed 结果 id 保留升级等级，候选 id 用 `+` 后缀区分。实测：原先全部 436 条删牌里 policy top 只有 4 条（0.9%）与删牌规则一致；补齐后 3 个样本局 7/7 一致，另 5 个样本局 44 条中 22 条一致（合计 29/51 ≈ 57%）。这说明之前「模型乱删牌」主要是离线卡片/选牌帧缺字段，不是单纯训练问题。
+
+**剩余缺口**：`cards_enchanted` 尚未回放（`ENCHANT_*` 仍为默认值）；遗物/能力对费用的修正未应用；同一房间多张删牌/强化（多选屏）在重建里仍拆成多个单选决策，`SEL_MAX` 也仍硬编码 1；`PROMPT_SOURCE`、`ROOM_TYPE`/来源模型、`PUB_V2`（卡牌 meta/run 信息）和事件选项 VARS 仍为空。这些会让部分决策仍与游戏内不一致。
 
 ## 6. 状态重建的坑
 

@@ -20,6 +20,10 @@ import time
 import webbrowser
 from pathlib import Path
 
+# 兜底：确保项目根目录在 sys.path，`import reviewer` 无论从哪个目录 / 哪种方式调用都可用
+# （Windows 便携版 py311 + 某些启动方式下脚本目录可能不自动进 sys.path，导致 import reviewer 失败）。
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from reviewer import config
 from reviewer import pipeline, postprocess, meta, report
 from reviewer.i18n import t

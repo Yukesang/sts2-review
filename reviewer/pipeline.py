@@ -27,11 +27,14 @@ def label_for(vocab: Vocab, st: StateToTables, cand_id: str, table: str | None) 
         return "跳过"
     for prefix, cat in (("CARD.", "card"), ("RELIC.", "relic"), ("POTION.", "potion")):
         if cand_id.startswith(prefix):
-            return vocab.name(cat, st.cid(cat, cand_id[len(prefix):]))
+            raw = cand_id[len(prefix):]
+            plus = raw[len(raw.rstrip("+")):]
+            return vocab.name(cat, st.cid(cat, raw.rstrip("+"))) + plus
     if table == "relics":
         return vocab.name("relic", st.cid("relic", cand_id))
     if table == "cards":
-        return vocab.name("card", st.cid("card", cand_id))
+        plus = cand_id[len(cand_id.rstrip("+")):]
+        return vocab.name("card", st.cid("card", cand_id.rstrip("+"))) + plus
     if table == "potions":
         return vocab.name("potion", st.cid("potion", cand_id))
     # 事件文本 / 休息站选项：后处理负责本地化
@@ -66,7 +69,7 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
     except Exception as e:
         print(t(f"  [跳过] {run_file.name}: 解析失败 {e}", f"  [skip] {run_file.name}: parse failed {e}"))
         return "fail"
-    rec = RunReconstructor(run, max_upgrade=st.max_upgrade)
+    rec = RunReconstructor(run, max_upgrade=st.max_upgrade, removable=st.removable)
     run_id = f"{run_file.stem}-{rec.build_id}"
     # 增量：已处理过就跳过
     if not force and (out_dir / "reviews" / f"{run_id}.jsonl").exists():
@@ -133,9 +136,12 @@ def process_run(run_file: Path, st: StateToTables, vocab: Vocab, client: Advisor
                 sec = c.get("section")
                 cands.append(_mk(i, c["id"], label_for(vocab, st, c["id"], c.get("table") or sec),
                                 chosen=raw_chosen.get(c["id"]) if sec else None, section=sec))
-        # AI 首选 = prob 最高
+        # AI 首选 = prob 最高（与实时 SpireAdvisor 的 actions 排序一致）
         ai = max(cands, key=lambda c: c["prob"])
-        # 删牌基准：SpireAdvisor 固定规则（诅咒 > 初始打击 > 初始防御 > 最低评分）
+        # 删牌基准：SpireAdvisor 固定规则（诅咒 > 初始打击 > 初始防御 > 最低评分）。
+        # 注意：实时是否采用该规则取决于 checkpoint 的 rules_mode（当前权重为 free，
+        # 服务端不屏蔽其他行、mod 也只看 actions 首位；只有 mask/teach 才压成规则行）。
+        # 所以这里只把规则存为「规则基准」，不覆盖 AI 首选，保持与游戏内推荐一致。
         rule_pick_id = None
         if p["kind"] == "card_select" and p.get("sub") == "removal":
             rule_pick_id = st.removal_rule_choice(p.get("character"), [c["id"] for c in cpoint])

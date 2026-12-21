@@ -63,6 +63,14 @@
   }
   header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
   header .spacer { flex: 1; }
+  header .help-btn {
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    background: rgba(0, 0, 0, .06); color: var(--muted);
+    border: 1px solid var(--border); box-shadow: none;
+    font-size: 13px; font-weight: 650; line-height: 1; align-self: center;
+  }
+  header .help-btn:hover { background: #fff; color: var(--text); box-shadow: var(--sh-card); }
+  header .help-btn:active { transform: scale(.94); }
 
   button {
     height: 36px; padding: 0 16px; border: 0; border-radius: var(--r-pill);
@@ -380,11 +388,39 @@
   .multistep .trail { margin-top:3px; }
   .multistep .step { white-space:nowrap; }
 
+  /* ---- Known limitations modal ---- */
+  .limits-modal {
+    position: fixed; inset: 0; z-index: 100; padding: 24px;
+    background: rgba(20, 20, 22, .35);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .limits-modal[hidden] { display: none; }
+  .limits-panel {
+    width: min(760px, 100%); max-height: 84vh; overflow: auto;
+    background: var(--panel); border-radius: 20px; box-shadow: var(--sh-overlay);
+    padding: 22px 26px 18px;
+  }
+  .limits-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .limits-head h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+  .limits-close {
+    width: 28px; height: 28px; padding: 0; border-radius: 50%;
+    background: rgba(0, 0, 0, .06); color: var(--text);
+    box-shadow: none; font-size: 18px; line-height: 1;
+  }
+  .limits-close:hover { background: rgba(0, 0, 0, .11); box-shadow: none; }
+  .limits-intro { margin: 10px 0 2px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+  .limits-list { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+  .limits-list li { margin: 9px 0; font-size: 12.5px; line-height: 1.65; }
+  .limits-list li b { color: var(--text); font-weight: 600; }
+  .limits-foot { margin: 14px 0 0; color: var(--text-3); font-size: 11.5px; line-height: 1.55; }
+
 </style>
 </head>
 <body>
 <header>
   <h1 id="app-title">杀戮尖塔2 复盘</h1>
+  <button id="limits" class="help-btn" title="查看已知不足与限制" aria-label="查看已知不足与限制">?</button>
   <button id="pick">📂 打开数据目录</button>
   <button id="lang" class="demo-hint">EN</button>
   <div class="spacer"></div>
@@ -403,6 +439,17 @@
   <aside id="decisions"><div class="empty" id="decisions-empty">先选择一个对局</div></aside>
   <section id="detail"><div class="empty" id="detail-empty">← 从左侧选择决策点查看</div></section>
 </main>
+<div id="limits-modal" class="limits-modal" hidden>
+  <div class="limits-panel" role="dialog" aria-modal="true" aria-labelledby="limits-title">
+    <div class="limits-head">
+      <h2 id="limits-title">已知不足与限制</h2>
+      <button id="limits-close" class="limits-close" aria-label="关闭">×</button>
+    </div>
+    <p id="limits-intro" class="limits-intro"></p>
+    <ul id="limits-list" class="limits-list"></ul>
+    <p id="limits-foot" class="limits-foot"></p>
+  </div>
+</div>
 
 <script>
 "use strict";
@@ -434,7 +481,18 @@ const I18N = {
     th_card:"卡牌", th_offers:"提供", th_ai:"AI 概率", th_me:"我抓", th_diff:"差",
     card_sub:"{n} 个抓牌决策 · {t} 张卡（提供 ≥ {m} 次）", showing_top:"仅显示前 {n}", few_samples:"·样本少", no_matching:"没有符合条件的数据",
     leg_ai:"AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）", leg_me:"我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）", leg_diff:"差 = 我 − AI（百分点）",
-    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹", sub_toggle:"展开/收起子选择", sub_hint:"这是 #{seq} {kind} 的子选择", prev_disputed:"‹ 上一手 分歧/接近", next_disputed:"下一手 分歧/接近 ›", win:"胜利", lose:"失败", wcurve_txt:"当前 {a}% → 打完 {b}% ({d}pp)", wcurve_txt_end:"当前 {a}% → 最终 {w}"
+    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹", sub_toggle:"展开/收起子选择", sub_hint:"这是 #{seq} {kind} 的子选择", prev_disputed:"‹ 上一手 分歧/接近", next_disputed:"下一手 分歧/接近 ›", win:"胜利", lose:"失败", wcurve_txt:"当前 {a}% → 打完 {b}% ({d}pp)", wcurve_txt_end:"当前 {a}% → 最终 {w}",
+    limits_btn:"查看已知不足与限制", limits_title:"已知不足与限制", limits_close:"关闭",
+    limits_intro:"这个看板是对游戏内 SpireAdvisor 决策的离线复盘，不是逐字节复刻；以下限制会影响部分结果，请当作参考而非定论。",
+    limits_items:[
+      {t:"离线输入是近似：", d:"只重建 .run 历史里能还原的局外状态。地图、战斗状态、事件动态 VARS 以及 FORECAST/CALC/PUB_V2 等 trailer 为空，因此不评战斗和路线。"},
+      {t:"删牌规则基准 ≠ 实时策略：", d:"当前 6 个权重为 rules_mode=free，服务端不强制删牌规则，游戏内 mod 取的是模型 policy 最高项；看板里的「规则基准」只是单独展示的参考。"},
+      {t:"卡牌/选牌输入仍有缺口：", d:"cards_enchanted 尚未回放，遗物对费用的修正未应用；同一屏多选（删/强化多张）仍被拆成多个单选；PROMPT_SOURCE、ROOM_TYPE、PUB_V2 等仍为空。"},
+      {t:"多步流程只看单帧：", d:"商店按进店时的单帧评估，不推演买多件后的金币/货架变化；多页事件只评估第一屏；商店卡牌/药水价格按稀有度近似。"},
+      {t:"部分事件机制是特例近似：", d:"例如 PaelsTooth 的吃牌返还升级不按永久删牌规则；滑脚木桥的随机移除等通过 event_quirks 按无选牌屏处理。"},
+      {t:"数据来源：", d:"只读取本地游戏历史 .run 存档，不注入、不修改存档，也不会上传；页面数据全部内嵌，可离线分享。"}
+    ],
+    limits_foot:"模型与词表固定为项目自带版本（当前 v0.115.0）；没有记录在 .run 里的选择或状态无法复盘。"
   },
   en: {
     title:"Slay the Spire 2 Review", pick:"📂 Open data folder", demo:"Load sample (test)", threshold:"Tie threshold logit",
@@ -453,7 +511,18 @@ const I18N = {
     th_card:"Card", th_offers:"Offers", th_ai:"AI prob", th_me:"Me", th_diff:"Diff",
     card_sub:"{n} pick decisions · {t} cards (offers ≥ {m})", showing_top:"showing top {n}", few_samples:"·few samples", no_matching:"No matching data",
     leg_ai:"AI prob = confidence-weighted mean model prob (weight = top−2nd)", leg_me:"Me = weighted pick rate + Beta smoothing (α=3 toward char mean)", leg_diff:"Diff = me − AI (pp)",
-    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail", sub_toggle:"Expand/collapse sub-choices", sub_hint:"Sub-choice of #{seq} {kind}", prev_disputed:"‹ Prev miss/close", next_disputed:"Next miss/close ›", win:"Victory", lose:"Defeat", wcurve_txt:"now {a}% → after {b}% ({d}pp)", wcurve_txt_end:"now {a}% → final {w}"
+    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail", sub_toggle:"Expand/collapse sub-choices", sub_hint:"Sub-choice of #{seq} {kind}", prev_disputed:"‹ Prev miss/close", next_disputed:"Next miss/close ›", win:"Victory", lose:"Defeat", wcurve_txt:"now {a}% → after {b}% ({d}pp)", wcurve_txt_end:"now {a}% → final {w}",
+    limits_btn:"Known limitations", limits_title:"Known limitations", limits_close:"Close",
+    limits_intro:"This dashboard is an offline reconstruction of in-game SpireAdvisor decisions, not a byte-for-byte replica. These limitations can affect some results; treat them as reference, not ground truth.",
+    limits_items:[
+      {t:"Offline input is approximate:", d:"Only the out-of-game state recoverable from .run saves is rebuilt. Map, combat state, event VARS and trailers such as FORECAST/CALC/PUB_V2 are empty, so combat and route decisions are not reviewed."},
+      {t:"Removal rule is a baseline, not live policy:", d:"The installed checkpoints use rules_mode=free. The server does not mask the removal screen to the rule row, and the in-game mod takes the top policy action. The Rule tag here is a separate reference."},
+      {t:"Card and card-select input still has gaps:", d:"cards_enchanted is not replayed and relic cost modifiers are not applied. Multi-select screens (remove/upgrade several cards) are still split into separate single-pick decisions. PROMPT_SOURCE, ROOM_TYPE and PUB_V2 are empty."},
+      {t:"Multi-step flows are single-frame:", d:"Shops are scored at entry without simulating later gold/stock changes; multi-page events only score the first screen; card/potion shop prices are rarity approximations."},
+      {t:"Some event mechanics use heuristics:", d:"For example, PaelsTooth card-eating upgrade returns do not use the permanent-removal rule, and Slippery Bridge random removals are handled as prompts with no card screen."},
+      {t:"Data source:", d:"Only local .run game history is read. Saves are never modified and nothing is uploaded; the report embeds all data for offline sharing."}
+    ],
+    limits_foot:"The model and vocabulary are pinned to the bundled version (currently v0.115.0). Picks or states not recorded in the .run save cannot be reviewed."
   }
 };
 function t(k, vars){
@@ -462,6 +531,38 @@ function t(k, vars){
   return str;
 }
 function chName(r){ return pick(r.character, r.character_en) || t("unknown"); }
+function renderLimits(){
+  const title = $("#limits-title"), intro = $("#limits-intro"), list = $("#limits-list"), foot = $("#limits-foot");
+  if (!title || !list) return;
+  title.textContent = t("limits_title");
+  intro.textContent = t("limits_intro");
+  foot.textContent = t("limits_foot");
+  list.innerHTML = "";
+  const items = (I18N[LANG] && I18N[LANG].limits_items) || I18N.zh.limits_items || [];
+  for (const it of items) {
+    const li = document.createElement("li");
+    const b = document.createElement("b");
+    b.textContent = it.t + " ";
+    li.appendChild(b);
+    li.appendChild(document.createTextNode(it.d));
+    list.appendChild(li);
+  }
+  const close = $("#limits-close");
+  if (close) close.setAttribute("aria-label", t("limits_close"));
+  const help = $("#limits");
+  if (help) { help.title = t("limits_btn"); help.setAttribute("aria-label", t("limits_btn")); }
+}
+function openLimits(){
+  renderLimits();
+  const modal = $("#limits-modal");
+  if (modal) modal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeLimits(){
+  const modal = $("#limits-modal");
+  if (modal) modal.hidden = true;
+  document.body.style.overflow = "";
+}
 function applyLang(){
   const setTxt = (id, key) => { const e = document.getElementById(id); if (e) e.textContent = t(key); };
   setTxt("app-title","title"); setTxt("pick","pick"); setTxt("demo","demo"); setTxt("th-label","threshold");
@@ -475,6 +576,7 @@ function applyLang(){
   if (currentRunId){ renderDecisions(); if (currentIdx >= 0) showDecision(currentIdx); }
   if (document.getElementById("tab-stats") && document.getElementById("tab-stats").classList.contains("active")) renderStats();
   if (document.getElementById("tab-cards") && document.getElementById("tab-cards").classList.contains("active")) renderCards();
+  renderLimits();
 }
 
 
@@ -1371,6 +1473,10 @@ function readAllEntries(reader) {
 
 // 样例数据（离线演示，无需文件）
 $("#lang").onclick = () => { LANG = LANG === "zh" ? "en" : "zh"; try { localStorage.setItem("sts2-lang", LANG); } catch(e){} applyLang(); };
+$("#limits").onclick = openLimits;
+$("#limits-close").onclick = closeLimits;
+$("#limits-modal").addEventListener("click", e => { if (e.target === e.currentTarget) closeLimits(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#limits-modal").hidden) closeLimits(); });
 $("#demo").onclick = () => {
   buildRuns({
     "runs.jsonl": JSON.stringify({ run_id:"6f607e3a-2", character:"故障机器人", ascension:5, model:"DEFECT-...", game_version:"v0.115.0", file:"reviews/6f607e3a-2.jsonl" }),

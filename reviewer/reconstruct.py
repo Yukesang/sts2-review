@@ -27,9 +27,11 @@ from typing import Any
 from .event_quirks import quirks_for
 
 
-def _remove_card(deck: Counter, cid: str) -> None:
-    """移除一张指定 id 的卡（优先移除未升级的那份）。"""
+def _remove_card(deck: Counter, cid: str, upgrade: int | None = None) -> None:
+    """移除一张指定 id 的卡；给了 upgrade 就优先移除该升级等级，否则优先未升级。"""
     levels = sorted(L for (c, L) in deck if c == cid and deck[(c, L)] > 0)
+    if upgrade is not None and (cid, int(upgrade)) in deck and deck[(cid, int(upgrade))] > 0:
+        levels = [int(upgrade)]
     if levels:
         deck[(cid, levels[0])] -= 1
         if deck[(cid, levels[0])] <= 0:
@@ -76,7 +78,7 @@ AUTO_UPGRADE_RELICS = frozenset({"WAR_PAINT", "WHETSTONE", "SAND_CASTLE", "YUMMY
 class RunReconstructor:
     """向前回放 .run 事件日志，重建每个决策点（抓牌/事件/遗物/药水/休息/商店）的上下文快照。"""
 
-    def __init__(self, run: dict[str, Any], *, max_upgrade=None):
+    def __init__(self, run: dict[str, Any], *, max_upgrade=None, removable=None):
         self.run = run
         self.character: str = run["players"][0].get("character", "?")
         self.ascension: int = int(run.get("ascension", 0))
@@ -85,6 +87,7 @@ class RunReconstructor:
         self.win: bool = bool(run.get("win", False))
         self.potion_slots: int = int(run["players"][0].get("max_potion_slot_count") or 3)
         self._max_upgrade = max_upgrade  # callable(cid_str)->int；None=不过滤（候选含已满级牌）
+        self._removable = removable or (lambda cid: True)  # callable(cid_str)->bool；False=不可移除（Eternal）
         self._rooms = self._flatten_rooms()
 
     # ---- 房间平铺 ----
@@ -298,7 +301,11 @@ class RunReconstructor:
 
     @staticmethod
     def _result_card_ids(results) -> list[str]:
-        """结果字段 → 被操作的卡 id 列表（兼容 str / removed dict / transformed dict）。"""
+        """结果字段 → 被操作的卡 id 列表（兼容 str / removed dict / transformed dict）。
+
+        removed/transformed 条目若带 current_upgrade_level，id 追加 '+' 以区分升级等级，
+        与 deck 的 (cid, upgrade) 候选分组对齐。
+        """
         ids: list[str] = []
         for r in results or []:
             if isinstance(r, str):
@@ -306,9 +313,13 @@ class RunReconstructor:
             elif isinstance(r, dict):
                 oc = r.get("original_card")
                 if isinstance(oc, dict) and oc.get("id"):
-                    ids.append(oc["id"])  # transformed：选的是原卡
+                    raw = oc  # transformed：选的是原卡
                 elif r.get("id"):
-                    ids.append(r["id"])   # removed：直接 id
+                    raw = r    # removed：直接 id
+                else:
+                    continue
+                up = int(raw.get("current_upgrade_level") or 0)
+                ids.append(str(raw["id"]) + ("+" * up if up > 0 else ""))
         return [i for i in ids if i]
 
     @staticmethod
@@ -344,13 +355,29 @@ class RunReconstructor:
             d: dict[str, int] = {}
             for (cid, up), cnt in deck.items():
                 if cnt > 0 and filter_fn(cid, up):
-                    d[cid] = d.get(cid, 0) + cnt
+                    key = cid + ("+" * up if up > 0 else "")
+                    d[key] = d.get(key, 0) + cnt
             return d
+
+        def resolve_pick(pid: str, cand: dict[str, int]) -> str:
+            if pid in cand:
+                return pid
+            # 结果字段（尤其 upgraded_cards）只记基础 id；若牌组里存在升级版本则匹配到同基础 id 的候选
+            base = pid.rstrip("+")
+            matches = [k for k in cand if k.rstrip("+") == base]
+            if matches:
+                # 结果不记升级等级时优先未升级/最低等级的那份
+                return sorted(matches, key=lambda k: (len(k) - len(k.rstrip("+")), k))[0]
+            return pid
 
         def make(sub: str, ids: list[str], cand: dict[str, int]) -> None:
             # 每个结果 id 生成一个独立决策（单选）；候选集合相同、pick 各不同
             for pid in ids:
-                cands = [{"id": cid, "table": "cards", "chosen": (cid == pid)} for cid in sorted(cand)]
+                pid = resolve_pick(pid, cand)
+                cands = [
+                    {"id": cid, "table": "cards", "chosen": (cid == pid), "count": cnt}
+                    for cid, cnt in sorted(cand.items())
+                ]
                 out.append({"kind": "card_select", "sub": sub, "candidates": cands, "pick": pid})
 
         # 「主动决策」过滤：结果字段里混着被动结算，这里只保留玩家主动选择的部分。
@@ -364,7 +391,8 @@ class RunReconstructor:
             [r for r in (ps.get("cards_removed") or []) if not self._has_passive_prop(r)]
         )
         if rems:
-            make("removal", rems, agg(lambda cid, up: True))
+            # 删牌候选要排除「不可移除」的牌（Eternal 关键词，如进阶之灾），否则规则/模型会误荐删它。
+            make("removal", rems, agg(lambda cid, up: self._removable(cid)))
         trs = self._result_card_ids(
             [t for t in (ps.get("cards_transformed") or [])
              if not self._has_passive_prop(t.get("original_card") if isinstance(t, dict) else t)]
@@ -377,10 +405,11 @@ class RunReconstructor:
     def _apply_effects(self, deck: Counter, relics: list[str], potions: list[str], ps: dict) -> None:
         # 移除 / 变换（先处理：变换会先移除原卡）
         for c in ps.get("cards_removed", []):
-            _remove_card(deck, c["id"])
+            _remove_card(deck, c["id"], int(c.get("current_upgrade_level") or 0))
         for t in ps.get("cards_transformed", []):
-            _remove_card(deck, t["original_card"]["id"])
-            deck[(t["final_card"]["id"], 0)] += 1
+            oc, fc = t["original_card"], t["final_card"]
+            _remove_card(deck, oc["id"], int(oc.get("current_upgrade_level") or 0))
+            deck[(fc["id"], int(fc.get("current_upgrade_level") or 0))] += 1
         # 降级 / 升级
         for cid in ps.get("downgraded_cards", []):
             _downgrade_card(deck, cid)
@@ -388,7 +417,7 @@ class RunReconstructor:
             _upgrade_card(deck, cid)
         # 获得卡（含无色）
         for c in ps.get("cards_gained", []):
-            deck[(c["id"], 0)] += 1
+            deck[(c["id"], int(c.get("current_upgrade_level") or 0))] += 1
         for c in ps.get("bought_colorless", []):
             deck[(c, 0)] += 1
         # 遗物
