@@ -33,6 +33,11 @@ def run() -> int:
     eng = json.loads((VOCAB_DIR / "fair-localization-eng.json").read_text(encoding="utf-8"))
     cat = json.loads((VOCAB_DIR / "catalog.json").read_text(encoding="utf-8"))
     T_zh, T_en = zhs["tables"], eng["tables"]
+    details_path = VOCAB_DIR / "event-details.json"
+    try:
+        event_details = json.loads(details_path.read_text(encoding="utf-8")).get("events", {})
+    except (OSError, json.JSONDecodeError):
+        event_details = {}
 
     meta = {"cards": {}, "relics": {}, "potions": {}, "encounters": {}, "events": {}}
 
@@ -83,10 +88,19 @@ def run() -> int:
     for ident in vocab["categories"].get("event", {}).get("entries", []):
         cz = T_zh.get("events", {}); ce = T_en.get("events", {})
         az = T_zh.get("ancients", {}); ae = T_en.get("ancients", {})
-        meta["events"][ident] = {
+        ev = {
             "name": cz.get(f"{ident}.title", az.get(f"{ident}.title", ident)),
             "name_en": ce.get(f"{ident}.title", ae.get(f"{ident}.title", ident)),
+            "desc": clean(cz.get(f"{ident}.pages.INITIAL.description", ""), {}),
+            "desc_en": clean(ce.get(f"{ident}.pages.INITIAL.description", ""), {}),
         }
+        # wiki 补充层：只覆盖分类/条件/说明/静态变量；正文与选项文案仍由本地化提供。
+        detail = event_details.get(ident, {})
+        for key in ("stage", "stage_en", "conditions", "conditions_en",
+                    "notes", "notes_en", "default_vars", "wiki"):
+            if key in detail:
+                ev[key] = detail[key]
+        meta["events"][ident] = ev
 
     # 事件文本选项（full key 去 .title → {name, name_en, desc, desc_en}）
     ev_opts = {}

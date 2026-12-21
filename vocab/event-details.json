@@ -1,0 +1,1141 @@
+{
+  "_comment": "事件资料的补充层：事件正文、选项文案来自游戏本地化；这里只记录 wiki 补充的分类、条件、机制说明，以及本地化占位符的静态默认值。运行时能从 .run 读到的值优先于 default_vars。",
+  "source": "https://sts2.huijiwiki.com/wiki/模板:事件导航框",
+  "events": {
+    "SLIPPERY_BRIDGE": {
+      "stage": "所有阶段",
+      "stage_en": "All acts",
+      "conditions": "第 7 层以后；牌组中至少有 1 张可移除的牌",
+      "conditions_en": "Floor 7+; requires at least 1 removable card in your deck",
+      "notes": [
+        "「再撑一会」会失去生命、让生命损失逐次增加，并重新随机上方的移除目标；具体当前数值见选项效果。",
+        "「跨越」会随机移除牌组中的一张牌，不弹选牌屏。",
+        "带有「永恒」的牌不会被选中；随机移除会优先考虑可移除的非初始牌。"
+      ],
+      "notes_en": [
+        "Hold On costs HP, increases the HP loss for the next hold, and rerolls the card to be removed; the current amount is shown in the option text.",
+        "Overcome removes a random card from your deck without opening a card-select screen.",
+        "Eternal cards are never chosen; the random removal prefers removable non-basic cards."
+      ],
+      "default_vars": {
+        "RandomCard": {
+          "zh": "一张随机牌",
+          "en": "a random card"
+        },
+        "HpLoss": 3
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/滑脚木桥"
+    },
+    "SELF_HELP_BOOK": {
+      "stage": "所有阶段",
+      "stage_en": "All acts",
+      "conditions": "牌组中至少有一张可附魔的牌；否则只出现「离开」",
+      "conditions_en": "Requires at least one enchantable card; otherwise only Move On appears",
+      "notes": [
+        "读下封底 / 随便读一段 / 读完整本书分别给攻击 / 技能 / 能力牌附魔：锋利 2 / 灵巧 2 / 迅速 2。",
+        "选择后会进入选牌屏；对应类型没有可附魔牌时，该选项会锁定。"
+      ],
+      "notes_en": [
+        "Read the Back / Read a Random Passage / Read the Entire Book enchants an Attack / Skill / Power with Sharp 2 / Nimble 2 / Swift 2.",
+        "The choice opens a card-select screen; an option is locked when you have no enchantable card of that type."
+      ],
+      "default_vars": {
+        "Enchantment1Amount": 2,
+        "Enchantment2Amount": 2,
+        "Enchantment3Amount": 2,
+        "Enchantment1": {
+          "zh": "锋利",
+          "en": "Sharp"
+        },
+        "Enchantment2": {
+          "zh": "灵巧",
+          "en": "Nimble"
+        },
+        "Enchantment3": {
+          "zh": "迅速",
+          "en": "Swift"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/自助指南"
+    },
+    "THE_FUTURE_OF_POTIONS": {
+      "stage": "所有阶段",
+      "stage_en": "All acts",
+      "conditions": "所有玩家至少拥有 2 瓶药水",
+      "conditions_en": "Every player must have at least 2 potions",
+      "notes": [
+        "选项按药水栏从左到右展示最多 3 瓶药水；事件期间药水栏冻结，不能饮用或丢弃。",
+        "放入一瓶药水后失去它，并获得一张同稀有度、随机类型的升级牌。"
+      ],
+      "notes_en": [
+        "Up to 3 leftmost potions are offered; potion slots are frozen during the event.",
+        "Insert a potion to lose it and gain an upgraded card of the same rarity with a random type."
+      ],
+      "default_vars": {
+        "Potion": {
+          "zh": "一瓶药水",
+          "en": "a potion"
+        },
+        "Type": {
+          "zh": "攻击/技能/能力",
+          "en": "Attack/Skill/Power"
+        },
+        "Rarity": {
+          "zh": "随机稀有度",
+          "en": "random rarity"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/药水的未来？"
+    },
+    "THIS_OR_THAT": {
+      "stage": "所有阶段",
+      "stage_en": "All acts",
+      "notes": [
+        "「这个」基础失去 6 点生命（可能被遗物等效果修正），获得 41–68 金币。",
+        "「那个」获得 1 张「笨拙」诅咒牌，获得 1 件随机遗物。"
+      ],
+      "notes_en": [
+        "This: lose 6 HP (modifiers may apply) and gain 41–68 Gold.",
+        "That: add a Clumsy curse and obtain a random relic."
+      ],
+      "default_vars": {
+        "HpLoss": 6,
+        "Gold": "41–68",
+        "Curse": {
+          "zh": "笨拙",
+          "en": "Clumsy"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/这个还是那个？"
+    },
+    "RELIC_TRADER": {
+      "stage": "第二阶段、第三阶段",
+      "stage_en": "Acts 2–3",
+      "conditions": "所有玩家至少拥有 5 件可交易遗物",
+      "conditions_en": "Every player must have at least 5 tradeable Relics",
+      "notes": [
+        "可交易遗物不包括初始遗物、事件与先古之民遗物、拾取时立即结算的遗物、宠物遗物，以及玩具盒给予的融化蜡质遗物。"
+      ],
+      "notes_en": [
+        "Tradeable Relics exclude starter, Event, and Ancients Relics; Relics that resolve immediately on pickup; pet Relics; and the melted wax Relics granted by Toy Box."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/遗物交换商",
+      "default_vars": {
+        "BottomRelicOwned": {
+          "zh": "你的一件遗物",
+          "en": "one of your Relics"
+        },
+        "BottomRelicNew": {
+          "zh": "一件随机遗物",
+          "en": "a random Relic"
+        },
+        "MiddleRelicOwned": {
+          "zh": "你的一件遗物",
+          "en": "one of your Relics"
+        },
+        "MiddleRelicNew": {
+          "zh": "一件随机遗物",
+          "en": "a random Relic"
+        },
+        "TopRelicOwned": {
+          "zh": "你的一件遗物",
+          "en": "one of your Relics"
+        },
+        "TopRelicNew": {
+          "zh": "一件随机遗物",
+          "en": "a random Relic"
+        }
+      }
+    },
+    "TINKER_TIME": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "notes": [
+        "无论选择的类型与效果为何，成品卡牌都名为「疯狂科学」，其升级效果均为获得固有。",
+        "首次选择决定卡牌类型，第二次选择为其附加一个效果；每种类型各有 3 种效果，共 9 种可能的「疯狂科学」。",
+        "每次事件的类型选择与效果选择都只显示 2 个选项（3 选 2），因此每次会有 1 种卡牌类型（及其对应的 3 种衍生效果）不会被选到。"
+      ],
+      "notes_en": [
+        "Regardless of the chosen type or effect, the crafted card is always named Mad Science, and its upgrade always grants Innate.",
+        "The first choice determines the card type and the second adds one rider; each type has 3 riders, for 9 possible Mad Science cards.",
+        "Each event shows only 2 options for both the type choice and the rider choice (2 of 3 each), so 1 card type (with its 3 riders) is unavailable each time."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/打造时间"
+    },
+    "DOLL_ROOM": {
+      "stage": "第二阶段",
+      "stage_en": "Act 2",
+      "notes": [
+        "「花点时间慢慢来」会从三尊玩偶中随机抽出 2 尊供选择；「仔细检查然后挑选最好的那个」会展示全部 3 尊（顺序随机）。",
+        "「随机拿走一尊」会等概率直接获得三尊玩偶遗物之一。"
+      ],
+      "notes_en": [
+        "\"Take Some Time\" offers 2 of the 3 dolls chosen at random; \"Examine Each and Make the Best Choice\" offers all 3 (in random order).",
+        "\"Pick at Random\" grants one of the three Doll Relics with equal probability."
+      ],
+      "default_vars": {
+        "ExamineHpLoss": 15,
+        "TakeTimeHpLoss": 5
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/玩偶室"
+    },
+    "DOORS_OF_LIGHT_AND_DARK": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "wiki": "https://sts2.huijiwiki.com/wiki/光与暗的门扉"
+    },
+    "WATERLOGGED_SCRIPTORIUM": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "所有玩家至少拥有 55 金币；触手羽毛笔需要 55 金币，扎手海绵需要 120 金币",
+      "conditions_en": "Every player must have at least 55 Gold; Tentacle Quill requires 55 Gold and Prickly Sponge requires 120 Gold",
+      "notes": [
+        "选项是否解锁在进入房间的瞬间判定；之后获得的金币（如巨口储蓄罐）不会解锁选项。",
+        "「稳定」附魔使该牌获得保留。"
+      ],
+      "notes_en": [
+        "Option availability is checked at the moment the player enters the room; Gold gained afterward (e.g., from Maw Bank) does not unlock options.",
+        "The Steady Enchantment gives the card Retain."
+      ],
+      "default_vars": {
+        "Cards": 2,
+        "Gold": 55,
+        "PricklySpongeGold": 120
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/水漫缮写室"
+    },
+    "TABLET_OF_TRUTH": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "notes": [
+        "前四次最大生命值代价分别为 3/6/12/24，第五次将强制将最大生命值上限调整为 1。",
+        "解读选项会在代价不小于玩家最大生命值时显示致死提示；单人模式仍可选择并死亡，多人模式下会阻止选择致死选项。",
+        "只能在第一次选择时砸碎石板，开始解读后只能继续解读或放弃。"
+      ],
+      "notes_en": [
+        "The first four Max HP costs are 3/6/12/24 Max HP; the fifth forces Max HP to 1.",
+        "The decipher options show a lethal warning when the cost is at least the player's current Max HP; in single-player a lethal option can still be chosen (causing death), while in multiplayer lethal options are blocked.",
+        "The tablet can only be smashed on the first choice; after deciphering starts, the only options are to continue deciphering or give up."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/真理石板",
+      "default_vars": {
+        "DecipherMaxHpLoss": 3,
+        "SmashHPGain": 20
+      }
+    },
+    "WELLSPRING": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "wiki": "https://sts2.huijiwiki.com/wiki/泉水",
+      "default_vars": {
+        "BatheCurses": 1
+      }
+    },
+    "SUNKEN_TREASURY": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "notes": [
+        "两个箱子的金币分别在基础值 60 与 333 上下浮动，实际为 52–67 与 303–363。"
+      ],
+      "notes_en": [
+        "Gold from the two chests fluctuates around base values of 60 and 333, giving actual ranges of 52–67 and 303–363."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/淹水金库",
+      "default_vars": {
+        "SmallChestGold": "52–67",
+        "LargeChestGold": "303–363"
+      }
+    },
+    "TEA_MASTER": {
+      "stage": "第一阶段、第二阶段",
+      "stage_en": "Acts 1–2",
+      "conditions": "所有玩家至少拥有 150 金币；骨茶需要 50 金币，余烬茶需要 150 金币",
+      "conditions_en": "Every player must have at least 150 Gold; Bone Tea requires 50 Gold and Ember Tea requires 150 Gold",
+      "wiki": "https://sts2.huijiwiki.com/wiki/茶艺大师",
+      "default_vars": {
+        "BoneTeaCost": 50,
+        "EmberTeaCost": 150,
+        "BoneTeaDescription": {
+          "zh": "在接下来的 1 场战斗开始时，升级你的初始手牌。",
+          "en": "At the start of the next combat, upgrade your starting hand."
+        },
+        "EmberTeaDescription": {
+          "zh": "在接下来的 5 场战斗开始时，获得 2 点力量。",
+          "en": "At the start of the next 5 combats, gain 2 Strength."
+        },
+        "TeaOfDiscourtesyDescription": {
+          "zh": "在下一场战斗开始时，将 2 张晕眩放入你的抽牌堆。",
+          "en": "At the start of the next combat, shuffle 2 Dazed into your Draw Pile."
+        }
+      }
+    },
+    "ROOM_FULL_OF_CHEESE": {
+      "stage": "第一阶段、第二阶段",
+      "stage_en": "Acts 1–2",
+      "notes": [
+        "「大快朵颐」给出的 8 张随机普通牌不会出现重复。"
+      ],
+      "notes_en": [
+        "The 8 random Common cards offered by \"Gorge\" cannot be duplicates."
+      ],
+      "default_vars": {
+        "Damage": 14
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/满屋芝士"
+    },
+    "BRAIN_LEECH": {
+      "stage": "第一阶段、第二阶段",
+      "stage_en": "Acts 1–2",
+      "notes": [
+        "「分享知识」必须选择一张牌加入牌组，不可取消。",
+        "「分享知识」不视为卡牌奖励，无法被白银熔炉升级。"
+      ],
+      "notes_en": [
+        "\"Share Knowledge\" requires choosing a card to add to your deck; it cannot be cancelled.",
+        "\"Share Knowledge\" is not treated as a card reward, so Silver Crucible cannot upgrade the card."
+      ],
+      "default_vars": {
+        "RipHpLoss": 5,
+        "FromCardChoiceCount": 5,
+        "CardChoiceCount": 1
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/脑蛭"
+    },
+    "SYMBIOTE": {
+      "stage": "第二阶段、第三阶段",
+      "stage_en": "Acts 2–3",
+      "conditions": "没有可附魔的攻击牌时「靠近」选项锁定",
+      "conditions_en": "The \"Approach\" option is locked when you have no enchantable Attack",
+      "default_vars": {
+        "Enchantment": {
+          "zh": "腐化",
+          "en": "Corrupted"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/共生体"
+    },
+    "ROUND_TEA_PARTY": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "conditions": "所有玩家当前生命值至少为 12",
+      "conditions_en": "Every player must have at least 12 HP",
+      "notes": [
+        "事件要求至少 12 点生命，因此「挑事斗殴」失去 11 点生命不会致死。"
+      ],
+      "notes_en": [
+        "The event requires at least 12 HP, so losing 11 HP from \"Pick a Fight\" cannot kill you."
+      ],
+      "default_vars": {
+        "Damage": 11,
+        "Relic": {
+          "zh": "王室猛毒",
+          "en": "Royal Poison"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/圆桌茶会"
+    },
+    "SUNKEN_STATUE": {
+      "stage": "第一阶段",
+      "stage_en": "Act 1",
+      "notes": [
+        "「潜水」获得的金币不是固定值，最终为 101–121 金币。"
+      ],
+      "notes_en": [
+        "The Gold from \"Dive into the Water\" is not fixed; the final amount is 101–121 Gold."
+      ],
+      "default_vars": {
+        "Gold": "101–121",
+        "HpLoss": 7,
+        "Relic": {
+          "zh": "石之剑",
+          "en": "Sword of Stone"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/沉没雕像"
+    },
+    "POTION_COURIER": {
+      "stage": "第二阶段、第三阶段",
+      "stage_en": "Acts 2–3",
+      "default_vars": {
+        "FoulPotions": 3
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/药水快递员"
+    },
+    "CRYSTAL_SPHERE": {
+      "stage": "第二阶段、第三阶段",
+      "stage_en": "Acts 2–3",
+      "conditions": "所有玩家至少拥有 100 金币",
+      "conditions_en": "Every player must have at least 100 Gold",
+      "notes": [
+        "占卜区域为 11×11 格，可能含金币、药水、卡牌奖励、遗物与诅咒「疑虑」；疑虑必定获得。",
+        "小幅占卜揭开 1 格；大幅占卜揭开以目标格为中心、最多 3×3 的格子。",
+        "奖励需其占用的全部格子都被揭开后才能获得；遗物占 4×4 格，无法靠 3 次占卜拿到。",
+        "奖励的揭示顺序会影响之后生成的卡牌奖励与遗物。"
+      ],
+      "notes_en": [
+        "The divination area is an 11×11 grid that may contain Gold, potions, card rewards, relics, and the Doubt curse; Doubt is guaranteed once revealed.",
+        "A small divination reveals 1 cell; a large divination reveals up to 3×3 cells centered on the target cell.",
+        "A reward is received only after every cell it occupies has been revealed; relics occupy 4×4 cells and cannot be obtained with 3 divinations.",
+        "The order in which rewards are revealed affects the card rewards and relics generated afterward."
+      ],
+      "default_vars": {
+        "CurseTitle": {
+          "zh": "债务",
+          "en": "Debt"
+        },
+        "PaymentPlanCount": 6,
+        "UncoverFutureCost": "51–99",
+        "UncoverFutureProphesizeCount": 3
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/水晶球"
+    },
+    "HUNGRY_FOR_MUSHROOMS": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "wiki": "https://sts2.huijiwiki.com/wiki/蘑菇饥渴",
+      "notes": [
+        "「大蘑菇」：获得「大蘑菇」遗物，最大生命值 +20，但每场战斗开始时少抽 2 张牌。",
+        "「芳香蘑菇」：失去 15 点生命，随机升级 2 张牌。"
+      ],
+      "notes_en": [
+        "\"Big Mushroom\": obtain the Big Mushroom relic, gain 20 Max HP, but draw 2 fewer cards at the start of each combat.",
+        "\"Fragrant Mushroom\": lose 15 HP and upgrade 2 random cards."
+      ]
+    },
+    "SPIRIT_GRAFTER": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "default_vars": {
+        "LetItInHealAmount": 25,
+        "RejectionHpLoss": 10
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/灵魂嫁接者"
+    },
+    "LOST_WISP": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "default_vars": {
+        "Curse": {
+          "zh": "腐朽",
+          "en": "Decay"
+        },
+        "Gold": "45–75",
+        "Relic": {
+          "zh": "迷失鬼火",
+          "en": "Lost Wisp"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/迷失鬼火(事件)"
+    },
+    "THE_LEGENDS_WERE_TRUE": {
+      "stage": "第一阶段",
+      "stage_en": "Act 1",
+      "conditions": "所有玩家当前生命值至少为 10，且牌组非空",
+      "conditions_en": "Every player must have at least 10 HP and a non-empty deck",
+      "notes": [
+        "「藏宝图」是一张不可打出的任务牌，会在下一阶段地图上标记一处附带 600 额外金币的地点。"
+      ],
+      "notes_en": [
+        "\"Spoils Map\" is an unplayable Quest card that marks a location on the next act's map with 600 extra gold."
+      ],
+      "default_vars": {
+        "Damage": 8
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/传说是真的"
+    },
+    "ABYSSAL_BATHS": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "notes": [
+        "选择「投身其中」后进入可重复「沉溺」的阶段；选择「离开浴场」结束事件。",
+        "伤害从 3 点开始，每次继续浸泡再增加 1 点。",
+        "下一次选择足以致死时会显示死亡警告文本，但仍可选择继续沉溺或离开。"
+      ],
+      "notes_en": [
+        "Choosing \"Immerse\" starts a repeatable \"Linger\" stage; choosing \"Exit Baths\" ends the event.",
+        "Damage starts at 3 and increases by 1 each time you continue bathing.",
+        "When the next choice would be lethal, a death-warning text appears, but you can still choose to keep lingering or leave."
+      ],
+      "default_vars": {
+        "Damage": 3,
+        "Heal": 10,
+        "MaxHp": 2
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/深渊浴场"
+    },
+    "GRAVE_OF_THE_FORGOTTEN": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "conditions": "牌组中至少有一张可被「灵魂之力」附魔的牌；没有可附魔的消耗牌时「让它直面真相」选项锁定",
+      "conditions_en": "Every player's deck must contain at least 1 card that can be enchanted with Soul's Power; the \"Confront with Truth\" option is locked when you have no Exhaust card that can be enchanted",
+      "default_vars": {
+        "Curse": {
+          "zh": "腐朽",
+          "en": "Decay"
+        },
+        "Enchantment": {
+          "zh": "灵魂之力",
+          "en": "Soul's Power"
+        },
+        "Relic": {
+          "zh": "遗忘之魂",
+          "en": "Forgotten Soul"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/遗忘之墓"
+    },
+    "FIELD_OF_MAN_SIZED_HOLES": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "conditions": "牌组中至少有一张可被「完美契合」附魔的牌",
+      "conditions_en": "Every player's deck must contain at least 1 card that can be enchanted with Perfect Fit",
+      "default_vars": {
+        "Cards": 2,
+        "Enchantment": {
+          "zh": "完美契合",
+          "en": "Perfect Fit"
+        },
+        "ResistCurse": {
+          "zh": "凡庸",
+          "en": "Normality"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/人形洞穴之地"
+    },
+    "BATTLEWORN_DUMMY": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "notes": [
+        "共 3 个档位，分别对应不同敌人：第 1 档战斗好伙伴 V1.0、第 2 档 V2.0、第 3 档 V3.0。",
+        "3 回合内未能击败假人时，战斗会强制结束并显示失败文本。"
+      ],
+      "notes_en": [
+        "The three settings use different enemies: Battle Buddy V1.0 for setting 1, V2.0 for setting 2, and V3.0 for setting 3.",
+        "If you fail to defeat the dummy within 3 turns, the battle is forcibly ended and the defeat text is shown."
+      ],
+      "default_vars": {
+        "Setting1Hp": 75,
+        "Setting2Hp": 150,
+        "Setting3Hp": 300
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/战痕累累的训练假人"
+    },
+    "COLOSSAL_FLOWER": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "conditions": "所有玩家当前生命值至少为 19",
+      "conditions_en": "Every player must have at least 19 current HP",
+      "notes": [
+        "「深入探索」会逐层推进事件，各层的「采集花蜜」金币与生命损失都会随深度提高。"
+      ],
+      "notes_en": [
+        "\"Reach Deeper\" advances the event in stages; both nectar gold and HP loss increase with depth."
+      ],
+      "default_vars": {
+        "Prize1": 35
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/巨大花卉"
+    },
+    "RANWID_THE_ELDER": {
+      "stage": "第二阶段、第三阶段",
+      "stage_en": "Acts 2–3",
+      "conditions": "每名玩家至少拥有 1 件可交易遗物、100 金币和 1 瓶药水；没有可给药剂或遗物时对应选项锁定",
+      "conditions_en": "Every player must have at least 1 tradeable Relic, 100 Gold, and 1 Potion; the Give Potion and Give Relic options are locked when you have nothing to give",
+      "notes": [
+        "可交易遗物的定义见「遗物交换商」事件。"
+      ],
+      "notes_en": [
+        "The definition of a tradeable Relic is given on the Relic Trader event page."
+      ],
+      "default_vars": {
+        "Gold": 100,
+        "Potion": {
+          "zh": "一瓶药水",
+          "en": "a potion"
+        },
+        "Relic": {
+          "zh": "一件遗物",
+          "en": "a relic"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/长者兰伟德"
+    },
+    "WOOD_CARVINGS": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "每名片组至少有一张可移除的基础牌；没有可附魔「蛇行」的牌时「蛇」选项锁定",
+      "conditions_en": "Every player's deck must contain at least 1 removable basic card; the Snake option is locked when no card can be enchanted with Slither",
+      "notes": [
+        "「蛇行」的随机费用由全局随机数决定。"
+      ],
+      "notes_en": [
+        "Slither's random cost is determined by the global RNG."
+      ],
+      "default_vars": {
+        "BirdCard": {
+          "zh": "啄击",
+          "en": "Peck"
+        },
+        "SnakeEnchantment": {
+          "zh": "蛇行",
+          "en": "Slither"
+        },
+        "ToricCard": {
+          "zh": "坚韧之环",
+          "en": "Toric Toughness"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/木雕"
+    },
+    "ZEN_WEAVER": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "conditions": "所有玩家至少拥有 125 金币；呼吸技法需要 25 金币，情绪觉察需要 125 金币，蜘蛛针灸需要 250 金币",
+      "conditions_en": "Every player must have at least 125 Gold; Breathing Techniques requires 25 Gold, Emotional Awareness 125 Gold, and Arachnid Acupuncture 250 Gold",
+      "default_vars": {
+        "ArachnidAcupunctureCost": 250,
+        "BreathingTechniquesCost": 25,
+        "EmotionalAwarenessCost": 125
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/修禅织网者"
+    },
+    "DENSE_VEGETATION": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "多人模式下所有玩家当前生命值高于本事件可能失去的生命值（8）；单人模式无此限制",
+      "conditions_en": "In multiplayer, every player must have more HP than the HP this event can cost (8); single-player has no such restriction",
+      "notes": [
+        "「休息」选项按休息结算：可触发皇家枕头、捕梦网、小邮箱、石炉加湿器等休息类遗物，但不触发进入休息处时生效的遗物（如永恒羽毛、古茶具套装）。",
+        "「战！」的敌人固定为四只扭动虫。"
+      ],
+      "notes_en": [
+        "The \"Rest\" option counts as Resting: it triggers rest-trigger relics such as Regal Pillow, Dream Catcher, Tiny Mailbox, and Stone Humidifier, but not relics that trigger on entering a rest site (e.g., Eternal Feather, Venerable Tea Set).",
+        "The \"Fight!\" encounter is always four Wrigglers."
+      ],
+      "default_vars": {
+        "Gold": "61–99",
+        "Heal": "30% Max",
+        "HpLoss": 8
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/茂密的植被"
+    },
+    "STONE_OF_ALL_TIME": {
+      "stage": "第二阶段",
+      "stage_en": "Act 2",
+      "conditions": "所有玩家至少拥有 1 瓶药水；喝药抬起需要药水，用力去推需要一张攻击牌",
+      "conditions_en": "Every player must have at least 1 Potion; Drink and Lift requires a Potion and Push requires an Attack",
+      "notes": [
+        "事件开始时会锁定药水栏，禁止使用和丢弃药水。"
+      ],
+      "notes_en": [
+        "At the start of the event, the potion bar is locked; potions cannot be used or discarded."
+      ],
+      "default_vars": {
+        "DrinkMaxHpGain": 10,
+        "DrinkRandomPotion": {
+          "zh": "一瓶随机药水",
+          "en": "a random potion"
+        },
+        "PushHpLoss": 6,
+        "PushVigorousAmount": 8
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/永恒之石"
+    },
+    "WHISPERING_HOLLOW": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "所有玩家至少拥有 44 金币",
+      "conditions_en": "Every player must have at least 44 Gold",
+      "default_vars": {
+        "Gold": "26–44",
+        "HpLoss": 9
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/低语空谷"
+    },
+    "WAR_HISTORIAN_REPY": {
+      "stage": "第三阶段",
+      "stage_en": "Act 3",
+      "conditions": "只有拥有灯火钥匙时才会触发；打开笼子或宝箱后，若还拥有第二张灯火钥匙，单人模式才会出现用备用钥匙打开另一目标的选项",
+      "conditions_en": "Triggers only while holding a Lantern Key; after opening the cage or chest, if a second Lantern Key is held, single-player only offers an option to use the spare key on the other target",
+      "notes": [
+        "灯火钥匙事件在第二阶段；本事件只能在第三阶段触发，并会强制出现在第三阶段的第一个未知房。",
+        "单人模式可用备用钥匙打开另一个目标；第二次使用会移除全部剩余的灯火钥匙。",
+        "多人模式下不能使用备用钥匙。",
+        "是否救下付袭会被记录；若第三阶段 Boss 为女王，战斗背景左上角是否展示付袭取决于该选择。"
+      ],
+      "notes_en": [
+        "The Lantern Key event is in Act 2; this event can only trigger in Act 3 and is forced into Act 3's first Unknown room.",
+        "In single-player, a spare key can open the other target; using it a second time removes all remaining Lantern Keys.",
+        "A spare key cannot be used in multiplayer.",
+        "Whether Repy is rescued is recorded; if the Act 3 boss is the Queen, whether Repy appears in the upper-left of the battle background depends on that choice."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/战史学家_付袭"
+    },
+    "LUMINOUS_CHOIR": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "所有玩家金币数不少于 149；供奉需要 100–149 金币",
+      "conditions_en": "Every player must have at least 149 Gold; Offer Tribute requires 100–149 Gold",
+      "notes": [
+        "进入事件后，「供奉」的价格会随机下调 0–50 金币，实际支付 100–149 金币。"
+      ],
+      "notes_en": [
+        "After entering, the price of \"Offer Tribute\" is randomly reduced by 0–50 gold, so the actual payment is 100–149 gold."
+      ],
+      "default_vars": {
+        "Gold": "100–149"
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/冷光合唱团"
+    },
+    "WATERFALL_OF_OBVIOUS_SECRETS": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "交涉需要 70 金币；金币不足 70 时，该选项会被不可选择的「锁定」替代",
+      "conditions_en": "Negotiate requires 70 Gold; with less than 70 Gold it is replaced by an unselectable \"Locked\" option",
+      "notes": [
+        "「交涉」获得的随机稀有牌来自当前角色的卡池，且不会带有升级。"
+      ],
+      "notes_en": [
+        "The random Rare card from \"Negotiate\" is drawn from the current character's card pool and is never upgraded."
+      ],
+      "default_vars": {
+        "BeatUpCurseCount": 2,
+        "NegotiateCostKey": 70
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/明显有秘密的瀑布"
+    },
+    "UNREST_SITE": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "所有玩家当前生命值不高于自己最大生命值的 70%",
+      "conditions_en": "Every player's current HP must be at or below 70% of their own Max HP",
+      "default_vars": {
+        "MaxHpLoss": 8
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/无休之处"
+    },
+    "MUSEUM_OF_TORTURE": {
+      "stage": "第二阶段",
+      "stage_en": "Act 2",
+      "notes": [
+        "展出的遗物从黑曜石钳子、拇指夹、苦痛项圈中随机抽取一件。"
+      ],
+      "notes_en": [
+        "The displayed relic is randomly one of Obsidian Vice, Thumbscrew, or Tormentous Collar."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/酷刑博物馆"
+    },
+    "DEPRECATED_EVENT": {
+      "stage": "废弃事件",
+      "stage_en": "Deprecated/removed",
+      "notes": [
+        "本地化原文说明该事件已从游戏中移除；本地 .run 中未出现，中文 wiki 与 Spire Codex 均无此事件页。"
+      ],
+      "notes_en": [
+        "The localization states this event has been removed from the game; it does not appear in local .run files, and neither the Chinese wiki nor Spire Codex has a page for it."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/已删除事件"
+    },
+    "FAKE_MERCHANT": {
+      "stage": "第二阶段、第三阶段",
+      "stage_en": "Acts 2–3",
+      "conditions": "仅单人游玩；玩家至少拥有 100 金币或拥有污浊药水",
+      "conditions_en": "Single-player only; the player must have at least 100 Gold or a Foul Potion",
+      "notes": [
+        "售卖 6 件赝品遗物，从遗物池随机抽取。",
+        "赝品基础价 50 金币、浮动 15%，实际约 42–57 金币。",
+        "向假商人投掷污浊药水会触发与「商人？？？」的战斗；获胜后获得 300 金币、所有未售出的赝品遗物及无效果的毯子。",
+        "在真商人处生效的遗物（会员卡、餐券、领主阳伞）在此不触发。"
+      ],
+      "notes_en": [
+        "Sells 6 fake relics drawn randomly from a relic pool.",
+        "Fake relics have a base price of 50 Gold with 15% variance, about 42–57 Gold.",
+        "Throwing Foul Potion at the fake merchant triggers a fight against The Merchant???; winning yields 300 Gold, all unsold fake relics, and the effectless rug.",
+        "Relics that trigger at the real Merchant (Membership Card, Meal Ticket, Lord's Parasol) do not trigger here."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/商人？？？(事件)"
+    },
+    "SHRINE_OF_THE_WARLORD": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "conditions": "当前阶段的先古之民不是坦克斯",
+      "conditions_en": "The current act's Ancient is not Tanx",
+      "default_vars": {
+        "ShieldTitle": {
+          "zh": "强悍护盾",
+          "en": "Mighty Shield"
+        },
+        "WeaponTitle": {
+          "zh": "强悍武器",
+          "en": "Mighty Weapon"
+        },
+        "WingsTitle": {
+          "zh": "强悍翅膀",
+          "en": "Mighty Wings"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/战将神龛"
+    },
+    "THERMAE_NONUPEIPE": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "conditions": "所有玩家金币高于 175，且当前生命值不高于最大生命值的 75%；当前阶段的先古之民不是诺奴佩普",
+      "conditions_en": "Every player must have more than 175 Gold and current HP at or below 75% of Max HP; the current act's Ancient is not Nonupeipe",
+      "notes": [
+        "「喝浴池里的水」获得的遗物从诺奴佩普的全部赐福遗物选项中随机，但排除布质果实。"
+      ],
+      "notes_en": [
+        "The relic from \"Drink the bathwater\" is chosen randomly from Nonupeipe's full blessing relic pool, excluding Looming Fruit."
+      ],
+      "default_vars": {
+        "DrinkHpLoss": 31,
+        "DrinkGuiltyCount": 3,
+        "DrinkRelicName": {
+          "zh": "随机遗物（从诺奴佩普的全部赐福遗物中随机，排除布质果实）",
+          "en": "Random relic (from Nonupeipe's full blessing relic pool, excluding Looming Fruit)"
+        },
+        "ThermalBathsCost": 88,
+        "BathRobesDescription": {
+          "zh": "在下一场 Boss 战开始时，回复你的所有生命值。",
+          "en": "At the start of the next Boss combat, heal all of your HP."
+        },
+        "BathTowelDescription": {
+          "zh": "在每场战斗开始时，回复 8 点生命。",
+          "en": "At the start of each combat, heal 8 HP."
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/诺奴佩普的浴场"
+    },
+    "WUPPY_IN_TROUBLE": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "所有玩家均存活、当前生命值高于各自最大生命值的 5%，且均未拥有事件宠物（瓦皮、异鸟宝宝、小异鸟、佩尔的士兵等遗物，或牌组中有多尼斯异鸟蛋）",
+      "conditions_en": "All players must be alive, have current HP above 5% of their own Max HP, and own no event pet (pets from the Wuppy, Byrdpip, Byrdine, or Pael's Legion relics, or a Byrdonis Egg in the deck)",
+      "notes": [
+        "「谨慎行事」损失当前生命的 5%，向下取整；当前生命低于 20 时损失为 0。",
+        "多人模式下每名玩家分别按自己的当前生命计算代价，并各自获得一只瓦皮。",
+        "多人模式下「无视」使每名玩家各获得一瓶随机药水。"
+      ],
+      "notes_en": [
+        "\"Be Cautious\" loses 5% of current HP, rounded down; the loss is 0 when current HP is below 20.",
+        "In multiplayer, each player pays based on their own current HP and receives their own Wuppy.",
+        "In multiplayer, \"Ignore\" gives each player their own random potion."
+      ],
+      "default_vars": {
+        "HpLoss": {
+          "zh": "当前生命的 5%（向下取整）",
+          "en": "5% of current HP (rounded down)"
+        },
+        "CautiousWuppyHp": 30,
+        "ImmediateWuppyHp": 60,
+        "IsMultiplayer": false
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/落难瓦皮"
+    },
+    "TRIAL": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "notes": [
+        "进入时显示的进入者编号为 101–998 的随机数。",
+        "正式审判的三件案件（商人案、贵族案、平凡女子案）等概率随机出现其一。",
+        "选择「坚持到底」会弹出放弃游戏确认窗口；继续确认会被视为放弃游戏并死亡。"
+      ],
+      "notes_en": [
+        "The entrant number shown on entry is random in the range 101–998.",
+        "One of the three cases (merchant, noble, nondescript woman) is chosen uniformly at random.",
+        "Choosing \"Double Down\" opens the abandon-run confirmation window; confirming it is treated as abandoning the run and results in death."
+      ],
+      "default_vars": {
+        "EntrantNumber": "XXX"
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/审判"
+    },
+    "MORPHIC_GROVE": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "所有玩家至少拥有 100 金币和 2 张可变化的卡牌",
+      "conditions_en": "Every player must have at least 100 Gold and at least 2 transformable cards",
+      "default_vars": {
+        "IsMultiplayer": false,
+        "MaxHp": 5
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/变形灵林谷"
+    },
+    "REFLECTIONS": {
+      "stage": "第三阶段·荣耀",
+      "stage_en": "Act 3 · Glory",
+      "conditions": "需要解锁对应时间线（揭示「重新开放-第6章-他们回来了」）",
+      "conditions_en": "Requires unlocking the corresponding timeline (revealing \"Reopened - Chapter 6 - They're Back\")",
+      "notes": [
+        "选择「打碎」时先复制整个牌组，随后才加入「霉运」，因此「霉运」本身不会被复制。",
+        "「触碰镜子」升级的 4 张随机牌可以是刚被降级的 2 张牌。",
+        "「黯淡匕首」「精致匕首」「无瑕匕首」被降级时只会被降级一次。"
+      ],
+      "notes_en": [
+        "Shatter duplicates the entire deck first and then adds Bad Luck, so Bad Luck itself is not duplicated.",
+        "The 4 random cards upgraded by Touch a Mirror can include the 2 cards just downgraded.",
+        "Dingy Dagger, Fine Dagger, and Pristine Dagger are each downgraded only once."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/镜中倒影_影倒中镜"
+    },
+    "TRASH_HEAP": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "需要解锁对应时间线（揭示「高塔故事-第3章-邪教徒们」），且所有玩家当前生命值大于 5",
+      "conditions_en": "Requires unlocking the corresponding timeline (revealing \"Tower Story - Chapter 3 - The Cultists\"), and all players must have more than 5 current HP",
+      "notes": [
+        "奖励卡牌只来自前作《杀戮尖塔》的固定 10 张卡牌，不含本作新增两位角色的卡牌。",
+        "奖励遗物只来自前作《杀戮尖塔》的固定 5 件遗物。"
+      ],
+      "notes_en": [
+        "Card rewards come only from a fixed set of 10 cards from Slay the Spire 1, excluding cards for the two characters added in this game.",
+        "Relic rewards come only from a fixed set of 5 relics from Slay the Spire 1."
+      ],
+      "default_vars": {
+        "Gold": 100,
+        "HpLoss": 8
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/垃圾堆"
+    },
+    "BUGSLAYER": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "default_vars": {
+        "Card1": {
+          "zh": "杀灭",
+          "en": "Exterminate"
+        },
+        "Card2": {
+          "zh": "压扁",
+          "en": "Squash"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/害虫杀手"
+    },
+    "AMALGAMATOR": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "conditions": "所有玩家牌组中都有可移除的基础打击牌和基础防御牌各至少 2 张",
+      "conditions_en": "All players must have at least 2 removable basic Strikes and at least 2 removable basic Defends in their decks",
+      "notes": [
+        "不可选择带有「永恒」的卡牌（例如被「营养汤」赋予「永恒」的打击）。"
+      ],
+      "notes_en": [
+        "Cards with Eternal cannot be selected (e.g., a Strike given Eternal by Nutritious Soup)."
+      ],
+      "default_vars": {
+        "Card1": {
+          "zh": "究极打击",
+          "en": "Ultimate Strike"
+        },
+        "Card2": {
+          "zh": "究极防御",
+          "en": "Ultimate Defend"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/熔合者"
+    },
+    "ENDLESS_CONVEYOR": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "所有玩家至少拥有 120 金币；每份料理需支付 40 金币；金币不足 40 时料理选项会锁定并显示为「破产了」，此时只能离开",
+      "conditions_en": "Every player must have at least 120 Gold; each dish costs 40 Gold; with less than 40 Gold the dish option is locked and shown as \"Broke\", leaving only the leave option",
+      "notes": [
+        "料理按权重随机抽取：鱼子酱 6、蚌肉卷 6、香辣薄脆 3、水母肝 3、炸鳗鱼 3、可疑调味料 3、金色异鱼 1；海洋混混沙拉每累计选择 5 次料理后必定出现。",
+        "上一道料理会从本次候选池中剔除，避免连续两次出现同一道菜。",
+        "条件料理：可疑调味料需有空药水栏位，蚌肉卷需生命未满，金色异鱼仅在非首次抽取时出现。",
+        "金色异鱼是幸运头奖，直接获得 75 金币且不扣 40 金币料理费。",
+        "「观察主厨」仅在事件开始时可选；开始进食后只能继续点餐或离开。",
+        "只要没有破产，可无限次继续选择料理。"
+      ],
+      "notes_en": [
+        "Dishes are drawn at random by weight: Caviar 6, Clam Roll 6, Spicy Snappy 3, Jelly Liver 3, Fried Eel 3, Suspicious Condiment 3, Golden Fysh 1; Seapunk Salad is guaranteed after every 5 dish selections.",
+        "The previous dish is removed from the candidate pool, so the same dish cannot appear twice in a row.",
+        "Conditional dishes: Suspicious Condiment requires an empty potion slot; Clam Roll requires missing HP; Golden Fysh appears only after the first draw.",
+        "Golden Fysh is a lucky jackpot: it grants 75 Gold with no 40-Gold dish cost.",
+        "\"Observe the Chef\" is available only at the start; once eating begins, only the dish or leave options remain.",
+        "As long as you are not broke, you can keep choosing dishes with no limit."
+      ],
+      "default_vars": {
+        "Gold": 40,
+        "CaviarMaxHp": 4,
+        "ClamRollHeal": 10,
+        "GoldenFyshGold": 75
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/无尽传送带"
+    },
+    "PUNCH_OFF": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "当前楼层数不小于 6",
+      "conditions_en": "Current floor is at least 6",
+      "notes": [
+        "选择「我能打两个」后的战斗奖励为普通小怪战斗奖励（金币、概率掉落药水、一组卡牌奖励），外加一件遗物和一瓶药水。"
+      ],
+      "notes_en": [
+        "Fighting via \"I Can Take Them\" yields normal combat rewards (Gold, a chance of a potion drop, and one card reward), plus a relic and a potion."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/重拳出击"
+    },
+    "WELCOME_TO_WONGOS": {
+      "stage": "第二阶段",
+      "stage_en": "Act 2",
+      "conditions": "所有玩家至少拥有 100 金币；旺购的打折货物需 100 金币，特选商品需 200 金币，神秘盲盒需 300 金币",
+      "conditions_en": "Every player must have at least 100 Gold; Wongo's Bargain Bin requires 100 Gold, Featured Item 200 Gold, and Mystery Box 300 Gold",
+      "notes": [
+        "旺购积分跨局累积：购买打折货物、特选商品、神秘盲盒分别获得 32、16、8 积分。",
+        "每累计 2000 积分获得一件「旺购客户感恩徽章」（可重复获得）。",
+        "任一购买选项都会直接结束事件，单次进入只能购买一件商品。"
+      ],
+      "notes_en": [
+        "Wongo Points accumulate across runs: buying the Bargain Bin, Featured Item, or Mystery Box awards 32, 16, or 8 points respectively.",
+        "Every 2000 points earned grants a Wongo Customer Appreciation Badge (repeatable).",
+        "Any purchase option ends the event, so only one item can be bought per visit."
+      ],
+      "default_vars": {
+        "BargainBinCost": 100,
+        "FeaturedItemCost": 200,
+        "MysteryBoxCost": 300,
+        "MysteryBoxCombatCount": 5,
+        "MysteryBoxRelicCount": 3,
+        "RandomRelic": {
+          "zh": "一件随机遗物",
+          "en": "a random relic"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/欢迎来到旺购百货"
+    },
+    "SPIRALING_WHIRLPOOL": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "conditions": "所有玩家牌组中至少有一张可被「涡旋」附魔的基础「打击」或「防御」；选项「Reach In」尚未实装（锁定）",
+      "conditions_en": "Every player's deck must contain at least 1 Basic Strike or Defend that can be enchanted with Spiral; the \"Reach In\" option is not implemented yet (locked)",
+      "notes": [
+        "「涡旋」附魔使该牌获得重放 1（额外打出 1 次）。"
+      ],
+      "notes_en": [
+        "The Spiral enchantment grants the card Replay 1 (play it one extra time)."
+      ],
+      "default_vars": {
+        "Heal": "33% Max"
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/螺旋漩涡"
+    },
+    "JUNGLE_MAZE_ADVENTURE": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "若有玩家当前生命值不足以选择「独自挑战」，事件不会出现（wiki 更新历史 0.108.0+）",
+      "conditions_en": "The event will not appear if any player lacks enough HP to choose the \"Solo Quest\" option (wiki update history 0.108.0+)",
+      "default_vars": {
+        "JoinForcesGold": "35–65",
+        "SoloGold": "135–165",
+        "SoloHp": 18
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/丛林迷宫奇遇"
+    },
+    "SAPPHIRE_SEED": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "notes": [
+        "无可被「播种」附魔的牌时，「种植培育」不会被锁定（bug），选择后事件直接结束。"
+      ],
+      "notes_en": [
+        "With no card that can be enchanted with Sown, \"Plant and Nourish\" is not locked (bug) and choosing it ends the event."
+      ],
+      "default_vars": {
+        "Heal": 9,
+        "Enchantment": {
+          "zh": "播种",
+          "en": "Sown"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/蓝宝石种子"
+    },
+    "THE_LANTERN_KEY": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "notes": [
+        "「留下钥匙」的对手是「神秘骑士」（连枷骑士的换皮版），自带 6 层覆甲与 6 层力量。",
+        "战斗奖励的「灯火钥匙」是任务牌，解锁下一阶段的特殊事件；其后续事件为第三阶段的「战史学家 付袭」。"
+      ],
+      "notes_en": [
+        "Choosing \"Keep the Key\" fights the Mysterious Knight, a reskin of the Flail Knight from Act 3 \"Glory\", who starts with 6 Plating and 6 Strength.",
+        "The Lantern Key rewarded by the fight is a Quest card that unlocks a special event in the next Act; the wiki lists its follow-up event as War Historian, Repy in Act 3."
+      ],
+      "default_vars": {
+        "Gold": 100
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/灯火钥匙(事件)"
+    },
+    "DROWNING_BEACON": {
+      "stage": "第一阶段·暗港",
+      "stage_en": "Act 1 · Underdocks",
+      "default_vars": {
+        "HpLoss": 13,
+        "Potion": {
+          "zh": "发光水",
+          "en": "Glowwater Potion"
+        },
+        "Relic": {
+          "zh": "菲涅耳透镜",
+          "en": "Fresnel Lens"
+        }
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/淹水灯塔"
+    },
+    "COLORFUL_PHILOSOPHERS": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "conditions": "需要解锁对应时间线；每名玩家至少解锁 1 个额外角色（即至少 2 个角色可游玩；仅解锁铁甲战士时不会出现）；选项「平等」未启用（仅存在于代码中）",
+      "conditions_en": "Requires the corresponding timeline to be unlocked; every player must have at least 1 additional character unlocked (i.e. at least 2 playable characters; the event will not appear if only the Ironclad is unlocked); the \"Equality\" option is disabled and exists only in code",
+      "notes": [
+        "每次进入时，从已解锁且非当前角色卡池的颜色中随机出现 3 种选项。",
+        "黄色选项的 3 次卡牌奖励为普通、罕见、稀有各一次，每次三选一。"
+      ],
+      "notes_en": [
+        "On each visit, 3 colors are randomly chosen as options from unlocked character card pools, excluding the current character's color.",
+        "The yellow option's 3 card rewards are one Common, one Uncommon, and one Rare, each a choice of 3 cards."
+      ],
+      "default_vars": {
+        "Cards": 3
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/色彩哲学家"
+    },
+    "BYRDONIS_NEST": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "conditions": "所有玩家都不能已有事件宠物：没有添加宠物的遗物，且牌组中没有「多尼斯异鸟蛋」",
+      "conditions_en": "No player may already have an event pet: no pet-adding relic, and no \"Byrdonis Egg\" in the deck",
+      "notes": [
+        "「多尼斯异鸟蛋」是任务牌，可在后续休息处「孵化」：将所有蛋牌变为「异鸟扑击」，并获得事件宠物遗物「异鸟宝宝」（只获得一次）。"
+      ],
+      "notes_en": [
+        "The Byrdonis Egg is a Quest card that can be hatched at a later Rest Site: all egg cards become Byrd Swoop and the event pet relic Byrdpip is gained (only once)."
+      ],
+      "default_vars": {
+        "Card": {
+          "zh": "多尼斯异鸟蛋",
+          "en": "Byrdonis Egg"
+        },
+        "MaxHp": 7
+      },
+      "wiki": "https://sts2.huijiwiki.com/wiki/多尼斯异鸟巢"
+    },
+    "AROMA_OF_CHAOS": {
+      "stage": "第一阶段·密林",
+      "stage_en": "Act 1 · Overgrowth",
+      "wiki": "https://sts2.huijiwiki.com/wiki/混沌芳香"
+    },
+    "INFESTED_AUTOMATON": {
+      "stage": "第二阶段·巢穴",
+      "stage_en": "Act 2 · Hive",
+      "notes": [
+        "即使玩家已拥有「棱彩宝石」，本事件随机获得的卡牌也一定来自当前角色的角色牌，不会随机到其他角色的牌。"
+      ],
+      "notes_en": [
+        "Even if the player has Prismatic Shard, cards randomly obtained from this event always come from the current character's card pool, never other characters' cards."
+      ],
+      "wiki": "https://sts2.huijiwiki.com/wiki/被寄生的自动机械"
+    }
+  }
+}

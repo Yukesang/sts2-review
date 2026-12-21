@@ -8,6 +8,7 @@
 - 改了决策分类 → 更新「§3 决策类型与分类规则」
 - 改了帧编码 → 更新「§5 帧编码」
 - 改了状态重建 → 更新「§6 状态重建的坑」
+- 新增/修改事件资料 → 更新「§3 事件正文与 wiki 补充层」和 `docs/EVENT_WORKFLOW.md`
 - 换词表 / 升级 SpireAdvisor → 更新「§7 SpireAdvisor 依赖与词表」
 - 改了命令行 / 环境变量 / 发版流程 → 更新「§8 工作流与发布」
 
@@ -29,6 +30,7 @@
 | `reviewer/pipeline.py` | 批量推理，产出 `reviews/*.jsonl` |
 | `reviewer/postprocess.py` | 就地补中英双语标签 + event_vars + start_time |
 | `reviewer/meta.py` | 生成 `meta.json`（卡/遗物/药水/事件 中英名+描述） |
+| `vocab/event-details.json` | 事件 wiki 补充层（分类/条件/说明/静态变量；不进入模型 frame） |
 | `reviewer/report.py` | `data/` → 自包含 `report.html` |
 | `reviewer/vocab.py` | 词表加载 |
 | `reviewer/weights.py` | 权重下载 |
@@ -92,15 +94,26 @@ review.py
 - 游戏里「先选动作 → 再选哪张牌」是**两屏**，第一屏是上面的 6 类之一，第二屏是 `card_select`。存档只记录**结果**（`upgraded_cards`/`cards_removed`/`cards_transformed`），不记录候选集合，所以候选靠状态重建**从决策前牌组派生**。
 - 子类型 `sub` → `CardSelectSub`：`upgrade`→`DECK_UPGRADE`（候选 = 未满级的牌，查 catalog `max_upgrade_level`）、`removal`→`DECK_REMOVAL`（候选 = 全部牌）、`transform`→`DECK_TRANSFORM`（候选 = 全部牌）。
 - **房间白名单**：只在 `rest_site`/`shop`/`unknown`/`ancient`/`treasure` 生成；`monster`/`elite`/`boss` 的 `cards_removed`/`upgraded_cards` 是战斗内被动效果，**不是决策屏**，白名单天然排除。
-- 每个结果 id 生成一个**单选**决策（`SEL_MIN=SEL_MAX=1`）。
+- 同一屏可能要求选多张（如 Empty Cage 删 2 张、Astrolabe 变 3 张）。结果 id 会按顺序生成多个决策；每选一张后用旁观牌组更新候选和 `ctx.deck`，并把整屏的 `sel_min/sel_max` 与已选数 `sel_count` 填进 frame。这样第二手不会仍看到第一手之前的牌组（否则会出现「第一手选了 A，第二手还推荐 A」）。
 - **被动结算过滤（数据驱动，一劳永逸）**：结果字段里混着「游戏自动结算」，不能当玩家决策。`_card_select_decisions` 里用两道判据剔除：
   1. **`props` 判据**（`_has_passive_prop`）：`cards_removed`/`cards_transformed` 条目带 `props.ints`（机制标记）→ 被动。已覆盖：藏宝图 `SPOILS_MAP`(SpoilsActIndex)、负罪 `GUILTY`(CombatsSeen)、寻龙尺 `DOWSING`(RoomsEntered)。主动删/变的条目不带 props，零误伤；未来新被动机制只要照旧打 props 标记即自动覆盖。
-  2. **自动升级遗物判据**（`_passive_upgrade` + `AUTO_UPGRADE_RELICS` 集合）：`upgraded_cards` 无 props 标记，但「拾起即随机升级、不弹选牌屏」的遗物（`WAR_PAINT`/`WHETSTONE`/`SAND_CASTLE`/`YUMMY_COOKIE`）触发的是被动升级，整房剔除。手动选牌遗物（`POMANDER`/`PRECISE_SCISSORS` 等）**保留**决策。新增同类遗物只加一个名字。
-  - 效果：全量剔除 101 个误识别决策（upgrade −89 / removal −10 / transform −2）。
+  2. **自动升级遗物判据**（`_passive_upgrade` + `AUTO_UPGRADE_RELICS` 集合）：`upgraded_cards` 无 props 标记，但「拾起即随机升级、不弹选牌屏」的遗物（`FRAGRANT_MUSHROOM`/`WAR_PAINT`/`WHETSTONE`/`SAND_CASTLE`/`YUMMY_COOKIE`）触发的是被动升级，整房剔除。手动选牌遗物（`POMANDER`/`PRECISE_SCISSORS` 等）**保留**决策。新增同类遗物只加一个名字；判断只算 `was_picked` 的遗物，避免货架上没买的遗物误伤。
+  - 效果：此前全量清理共剔除 101 个误识别决策（upgrade −89 / removal −10 / transform −2）；本次又补入 `FRAGRANT_MUSHROOM`（蘑菇事件「随机升级 2 张」）。
 
 **多步流程的呈现（诚实降级到单帧粒度）**：模型是单步 argmax，不做多步 rollout，所以两类多步流程按「玩家最终结果 + 模型单帧偏好」呈现，并小字申明：
 - **商店**（多选，约 54/396 是多件）：呈现玩家最终买了哪些（`player_pick_id` 列表）+ 模型对本屏每件货架的完整 logit 排序；`verdict` 按「AI 首选是否 ∈ 玩家集合」判，不推演「买一件后金币/货架变化」。
 - **多页事件**（约 113 个）：`event_choices` 有多条时，`reconstruct.py` 记录完整 `event_trail`（按顺序的所有 `title.key`），但只把**第一屏**编码进 frame 供模型评估；看板显示完整轨迹 + 「仅评估第一屏」小字。
+
+**事件正文与 wiki 补充层（展示类，不进入 frame）**：
+
+- 事件正文、页面文本和选项效果优先取游戏本地化；`meta.events[id]` 现在带 `desc/desc_en`（`pages.INITIAL`），选项描述继续在 `meta.event_options`。
+- `vocab/event-details.json` 只存「本地化没有」的增量：阶段分组、触发条件、机制说明、占位符默认值、wiki 页面。`meta.py` 把它合并进 `meta.events[id]`。
+- 事件候选标题/标签在 `postprocess.py` 用运行时 `event_vars` 回填（如 `放入{Rarity}药水`）；看板里 `event_vars` 优先于 `event-details.json` 的 `default_vars`。
+- 看板的 `event` 决策详情显示：阶段、触发条件、事件正文、机制说明、选项效果；原始占位符如仍无值会显示 `…`。
+- **行为规则不要放这里**：随机升级/删除/变形等是否生成决策，仍归 `event_quirks.py` / `reconstruct.py`。
+- 当前已补齐 v0.115 词表中的全部 63 个普通事件（含 `SLIPPERY_BRIDGE`、`SELF_HELP_BOOK`、`THE_FUTURE_OF_POTIONS`、`THIS_OR_THAT` 这 4 个「所有阶段」事件）；10 个没有 INITIAL 页的先古/废弃事件不在这个流程里。后续步骤见 [EVENT_WORKFLOW.md](./EVENT_WORKFLOW.md)。
+- 整理新事件时可先跑 `python3 scripts/event_info.py <EVENT_ID> --runs`，直接看本地化正文/选项和 `.run` 里的实际变量取值。
+- 已知边界：`THE_FUTURE_OF_POTIONS` 游戏内会按当前药水生成最多 3 个选项，当前重建仍只记录实际选中的那一项；`SELF_HELP_BOOK` 的「离开」选项只在无任何可附魔牌时出现，当前候选扩展仍会同时列出，且 `cards_enchanted` 选牌屏尚未重建。自动/随机改牌（`REFLECTIONS`、`TABLET_OF_TRUTH`、`BATTLEWORN_DUMMY`、`ENDLESS_CONVEYOR`、`AMALGAMATOR`、`WAR_HISTORIAN_REPY`、`SPIRIT_GRAFTER` 等）、事件房进入战斗（如 `DENSE_VEGETATION`）、以及依赖金币/牌组状态的锁定选项仍是行为层缺口，需另改重建/帧编码；详见 [EVENT_WORKFLOW.md](./EVENT_WORKFLOW.md) 与 viewer 的限制说明。
 
 ## 4. `.run` 数据结构
 
@@ -168,7 +181,7 @@ kind → 编码映射（`tables.py::build`）：
 - **休息站排除 MEND**：`MEND`（联机「治疗队友」）在单人局无法编码——模型 tokenize 有 `target != seat` 断言，单座位时必然失败。故从 rest 候选里排除；其余 HEAL/SMITH/DIG/COOK/HATCH/LIFT/CLONE/EVOLVE/KINDLE/RESTORE 正常。
 - **药水奖励用 REWARD，不是 EVENT**：战斗奖励的药水是 `Kind.REWARD` 屏，`OptionKind.REWARD_ITEM` + `KEY_ID=RewardType.Potion`（vocab id 5）+ `REF→POTIONS`，跳过 = `Verb.PROCEED`。曾误用 EVENT，policy 走错分支、把药水当事件选项评估，导致「有空位也不拿」。
 - **满槽补 DISCARD_POTION**：当 `owned >= slots`（药水槽满）时，额外给每个已拥有药水补一个 `Verb.DISCARD_POTION` 动作行（SRC→POTIONS 表对应行），使动作空间与训练分布一致——SpireAdvisor `cycle.py::dominated_potion_discard_rows` 判定「REWARD 屏有药水 offer 时丢弃是合法、非支配的」。pipeline 把这些行映射成 `DISCARD.POTION.X` 候选（label「丢弃·X」）。槽未满时不补（空槽丢药水无意义，会被支配）。
-- **`card_select` 编码**：`GLOBAL[KIND]=CARD_SELECT` + `GLOBAL[KIND_SUB]=CardSelectSub` + `SEL_MIN/SEL_MAX=1` + `SEL_FLAGS=Cancelable` + `PROMPT_KEY=card_selection/TO_{REMOVE,UPGRADE,TRANSFORM}`；候选按牌组内容类（card_id + 升级等级）合并，`CARDS` 的 `Zone.CHOICE` 行用 `pos=-1`、`count=类张数`、`link=对应 DECK 行`、`aux=PileType.Deck`，每个候选一个 `ACTIONS` 行 `SELECT_CARD`，再加一个 `CANCEL` 行。卡片行补齐 `KEYWORD_BITS`/`COST_FLAGS`/`STAR_COST` 和 catalog printed `VARS`（伤害/格挡/能力值）。policy 输出 = 每行一个 logit，最高分即「该选哪张」。
+- **`card_select` 编码**：`GLOBAL[KIND]=CARD_SELECT` + `GLOBAL[KIND_SUB]=CardSelectSub` + `SEL_MIN/SEL_MAX=整屏应选张数` + `SEL_COUNT=已选张数` + `SEL_FLAGS=Cancelable` + `PROMPT_KEY=card_selection/TO_{REMOVE,UPGRADE,TRANSFORM}`；候选按牌组内容类（card_id + 升级等级）合并，`CARDS` 的 `Zone.CHOICE` 行用 `pos=-1`、`count=类张数`、`link=对应 DECK 行`、`aux=PileType.Deck`，每个候选一个 `ACTIONS` 行 `SELECT_CARD`，再加一个 `CANCEL` 行。卡片行补齐 `KEYWORD_BITS`/`COST_FLAGS`/`STAR_COST` 和 catalog printed `VARS`（伤害/格挡/能力值）。policy 输出 = 每行一个 logit，最高分即「该选哪张」。
 - **删牌规则基准（removal-ratings.json）**：`removal` 子类型额外给每个候选打 `removal_class`（诅咒/初始打击/初始防御/其他）+ `removal_rating`（评分），并算 `rule_pick_id` = SpireAdvisor 固定删牌规则（诅咒 > 初始打击 > 初始防御 > 最低评分，tie-break 低卡 id）的「应删牌」，排序键与 vendored `spire/removal.py::RemovalRule.choose` 一致。数据来自 vendored `vocab/removal-ratings.json`（700 张评分 + 分类，`dropped` 含旧名 BANISH）。**注意：`rule_pick_id` 只是「规则基准」，不覆盖 `ai_pick_id`**；`ai_pick_id` 始终取服务端 actions 里概率最高项，以还原实时 SpireAdvisor 的推荐。是否强制走规则取决于 checkpoint 的 `rules_mode`：`mask`/`teach` 时服务端会把合法集压成规则行（此时概率最高项自然就是规则牌）；`free` 时（当前 6 个权重都是 free）服务端只把 `rule_row` 放进 `status`、不屏蔽其他行，而 mod 只读 actions 首位、不读 `status.rule_row`，所以实时推荐仍是模型 policy。**候选集过滤**：删牌候选要排除带 `Eternal` 关键词的卡（进阶之灾 ASCENDERS_BANE 等 7 张，不可移除）——`tables.py` 从 catalog 的 `keywords` 读 Eternal 集合，经 `removable()` 传给 `reconstruct.py` 的删牌候选生成；否则候选集与游戏内可选牌不一致。注：PaelsTooth（`SEL_MAX==5` 的「吃牌返还升级」）不是永久删牌，规则不适用，属已知近似。
 - **`step_id` 必须唯一（= 决策序号 seq，不是 floor）**：frame 的 `HEADER[STEP_ID]` 与 `EPISODE_ID` 组成 server 端响应缓存键。同一层有多个决策（选卡/药水/遗物…），若 `step_id=floor` 会撞缓存——第二个决策直接拿到第一个的缓存响应（曾出现「药水不拿」：其实拿到了同一层「选卡」的 4 个动作 logit）。`pipeline.py` 里用 `step_id=seq`。
 - **自检**：每个 frame 用模型自带的 `proto.parse_frame` 校验（`tables.py` 自测 / pipeline 前置），保证字节合法。
@@ -198,7 +211,7 @@ kind → 编码映射（`tables.py::build`）：
 
 **已补的卡片/选牌编码**（`tables.py::_card_row` / `_card_var_rows` / `card_select`）：卡片行补了 `KEYWORD_BITS`、`COST_FLAGS`、`STAR_COST`、printed `VARS`（`VAR_OFF/VAR_CNT`）；`card_select` 候选按 `(card_id, 升级等级)` 分组，补 `pos=-1/count/link/aux`、`CANCEL` 动作、`N_SEATS`/`ACTING_SEAT`/`SEL_FLAGS`/`PROMPT_KEY`；`reconstruct.py` 的 removed/transformed 结果 id 保留升级等级，候选 id 用 `+` 后缀区分。实测：原先全部 436 条删牌里 policy top 只有 4 条（0.9%）与删牌规则一致；补齐后 3 个样本局 7/7 一致，另 5 个样本局 44 条中 22 条一致（合计 29/51 ≈ 57%）。这说明之前「模型乱删牌」主要是离线卡片/选牌帧缺字段，不是单纯训练问题。
 
-**剩余缺口**：`cards_enchanted` 尚未回放（`ENCHANT_*` 仍为默认值）；遗物/能力对费用的修正未应用；同一房间多张删牌/强化（多选屏）在重建里仍拆成多个单选决策，`SEL_MAX` 也仍硬编码 1；`PROMPT_SOURCE`、`ROOM_TYPE`/来源模型、`PUB_V2`（卡牌 meta/run 信息）和事件选项 VARS 仍为空。这些会让部分决策仍与游戏内不一致。
+**剩余缺口**：`cards_enchanted` 尚未回放（`ENCHANT_*` 仍为默认值）；遗物/能力对费用的修正未应用；多选屏在展示上仍拆成多手，虽然 `SEL_MIN/SEL_MAX/SEL_COUNT` 和每手牌组已按整屏回放；部分事件的「随机升级/删除/变形」结果仍可能被当成选牌屏（需要按事件选项补声明式被动规则，见 `event_quirks.py`）；`PROMPT_SOURCE`、`ROOM_TYPE`/来源模型、`PUB_V2`（卡牌 meta/run 信息）和事件选项 VARS 仍为空。这些会让部分决策仍与游戏内不一致。
 
 ## 6. 状态重建的坑
 
@@ -210,6 +223,7 @@ kind → 编码映射（`tables.py::build`）：
 4. **商店金币**：`ctx.gold = current_gold + gold_spent`（还原进店前的钱，否则模型看到的是买完后的余额）。
 5. **应用顺序**：先 `cards_removed`/`cards_transformed`（变换会先移除原卡），再 `downgraded`/`upgraded`，再 `cards_gained`/`bought_colorless`，然后遗物、药水。
 6. **药水槽位**：`SEATS.POTION_SLOTS` 用 `players[0].max_potion_slot_count`（默认 3，遗物可增到 4/5/7），**不要硬编码 2**。硬编码会让模型以为 2 瓶就满、有空位也不拿。
+7. **商店货架与购买结果是同一件事的两份记录**：`relic_choices`/`potion_choices`（`was_picked=true`）和 `bought_relics`/`bought_potions` 同时记了同一笔购买；相加会让微型帐篷等遗物/药水在后续 `ctx` 里出现两份。`_merge_gain_counts` 按「同名最大计数」合并，既去重又保留真的买到两件同名物品。别改成简单相加。
 
 ## 7. SpireAdvisor 依赖与词表
 

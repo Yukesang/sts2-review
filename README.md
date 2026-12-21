@@ -25,6 +25,7 @@ Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick
 - **Out-of-game review, no impact on gameplay**: only reads the `.run` saves written by the game, analyzes offline afterwards, never injects into or changes the game.
 - **Full version coverage**: runs from v0.98.x through v0.115.x can all be reviewed together (card IDs are stable across versions), so old saves aren't lost after a game update.
 - **Six decision types**: card picks, events, relic choices, potion choices, rest sites, and shops (including the opening blessing and shop card/relic/potion purchases & removal).
+- **Richer event information**: event details now show the narrative, event type, trigger conditions and mechanics notes, and each option card shows its effect directly. All 63 regular events in the current vocabulary are curated; the 10 ancient/deprecated events without an INITIAL page are outside this flow.
 - **Per-decision win-rate curve**: every hand shows the full-run win-rate curve, marking where your win rate lands after this move and the final win/loss outcome.
 - **Bilingual CLI**: console messages show Chinese and English together; the dashboard still has its own language switch.
 
@@ -81,4 +82,4 @@ Project code: MIT.
 - SpireNet model weights: see [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet); downloaded from Releases at runtime, **not in this repo**.
 - Chinese card/event names (`vocab/fair-localization-zhs.json`): © Mega Crit Games, for study/research only.
 
-See [docs/PLAN.md](docs/PLAN.md).
+Developer docs: [ARCHITECTURE.md](docs/ARCHITECTURE.md); event data maintenance is described in [EVENT_WORKFLOW.md](docs/EVENT_WORKFLOW.md).

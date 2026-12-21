@@ -69,10 +69,28 @@ def _deck_to_list(deck: Counter) -> list[str]:
     return out
 
 
+def _merge_gain_counts(*groups: list[str]) -> Counter:
+    """合并同一房间 Gains 的多种记录，按「同名最大计数」而不是相加。
+
+    商店的奖励选择（``relic_choices``/``potion_choices``，带 ``was_picked``）是货架，
+    ``bought_relics``/``bought_potions`` 是同一次购买的结果记录；两边都记了同一件。
+    按最大计数合并可去重，同时保留真的买到两件同名物品的情况（如两瓶药水）。
+    """
+    merged: Counter = Counter()
+    for group in groups:
+        for gid, n in Counter(group).items():
+            if n > merged[gid]:
+                merged[gid] = n
+    return merged
+
+
 # 「自动升级」遗物：拾起即随机升级、不弹选牌屏。其触发的 upgraded_cards 是被动结算，
 # 不是玩家的选牌决策（对比 POMANDER「升级一张」= 手动选牌，要保留决策）。
+# FRAGRANT_MUSHROOM（芳香蘑菇）：拾起时失去 HP，随机升级 2 张牌，也不是选牌屏。
 # 新增同类遗物只需在这里加一个名字。
-AUTO_UPGRADE_RELICS = frozenset({"WAR_PAINT", "WHETSTONE", "SAND_CASTLE", "YUMMY_COOKIE"})
+AUTO_UPGRADE_RELICS = frozenset({
+    "FRAGRANT_MUSHROOM", "WAR_PAINT", "WHETSTONE", "SAND_CASTLE", "YUMMY_COOKIE",
+})
 
 
 class RunReconstructor:
@@ -339,6 +357,8 @@ class RunReconstructor:
     def _passive_upgrade(ps: dict) -> bool:
         """该房间的 upgraded_cards 是否由「自动升级遗物」被动触发（无选牌屏）。"""
         for rc in ps.get("relic_choices") or []:
+            if not rc.get("was_picked"):
+                continue
             c = rc.get("choice", "")
             name = c.split(".", 1)[1] if c.startswith("RELIC.") else c
             if name in AUTO_UPGRADE_RELICS:
@@ -350,10 +370,14 @@ class RunReconstructor:
         if mt not in ("rest_site", "shop", "unknown", "ancient", "treasure"):
             return []
         out: list[dict] = []
+        # 同一屏可能要求选多张（如 Empty Cage 删 2 张、Astrolabe 变 3 张）。结果字段一次性
+        # 记完，所以这里按顺序生成多个单选决策，并在每选一张后更新旁观牌组；否则第二手
+        # 仍看到第一手之前的牌组，会重复推荐同一张牌。
+        working = deck.copy()
 
         def agg(filter_fn) -> dict[str, int]:
             d: dict[str, int] = {}
-            for (cid, up), cnt in deck.items():
+            for (cid, up), cnt in working.items():
                 if cnt > 0 and filter_fn(cid, up):
                     key = cid + ("+" * up if up > 0 else "")
                     d[key] = d.get(key, 0) + cnt
@@ -370,15 +394,34 @@ class RunReconstructor:
                 return sorted(matches, key=lambda k: (len(k) - len(k.rstrip("+")), k))[0]
             return pid
 
-        def make(sub: str, ids: list[str], cand: dict[str, int]) -> None:
-            # 每个结果 id 生成一个独立决策（单选）；候选集合相同、pick 各不同
-            for pid in ids:
-                pid = resolve_pick(pid, cand)
+        def apply_selected(sub: str, pid: str, final_card: dict | None) -> None:
+            """把一次选择应用到旁观牌组，供同一屏的下一手使用。"""
+            base = pid.rstrip("+")
+            up = len(pid) - len(base)
+            _remove_card(working, base, up)
+            if sub == "upgrade":
+                working[(base, up + 1)] += 1
+            elif sub == "transform" and final_card and final_card.get("id"):
+                working[(final_card["id"], int(final_card.get("current_upgrade_level") or 0))] += 1
+
+        def make(sub: str, items: list[tuple[str, dict | None]], filter_fn) -> None:
+            # items = [(结果 id, 变换后的卡或 None)]；按结果顺序逐张回放。
+            total = len(items)
+            for i, (raw_pid, final_card) in enumerate(items):
+                cand = agg(filter_fn)
+                pid = resolve_pick(raw_pid, cand)
                 cands = [
                     {"id": cid, "table": "cards", "chosen": (cid == pid), "count": cnt}
                     for cid, cnt in sorted(cand.items())
                 ]
-                out.append({"kind": "card_select", "sub": sub, "candidates": cands, "pick": pid})
+                out.append({
+                    "kind": "card_select", "sub": sub, "candidates": cands, "pick": pid,
+                    # 游戏里的多选屏逐张点击：SEL_MAX 是整屏需要选的总数，SEL_COUNT 是已选数。
+                    # 同时给这一手一个更新后的牌组快照，模型才能看到上一手已经把那张牌升过级。
+                    "sel_min": total, "sel_max": total, "sel_count": i,
+                    "deck_snapshot": _deck_to_list(working),
+                })
+                apply_selected(sub, pid, final_card)
 
         # 「主动决策」过滤：结果字段里混着被动结算，这里只保留玩家主动选择的部分。
         # 1) 带 props 的移除/变换 = 被动（藏宝图/负罪/寻龙尺），剔除；
@@ -386,19 +429,26 @@ class RunReconstructor:
         # 3) 自动移除事件（滑脚木桥「跨越」）= 随机移除、无选牌屏，剔除（见 event_quirks）。
         ups = [] if self._passive_upgrade(ps) else self._result_card_ids(ps.get("upgraded_cards"))
         if ups:
-            make("upgrade", ups, agg(lambda cid, up: self._upgradable(cid, up)))
+            make("upgrade", [(cid, None) for cid in ups], lambda cid, up: self._upgradable(cid, up))
         rems = [] if quirks_for(ps).get("auto_remove") else self._result_card_ids(
             [r for r in (ps.get("cards_removed") or []) if not self._has_passive_prop(r)]
         )
         if rems:
             # 删牌候选要排除「不可移除」的牌（Eternal 关键词，如进阶之灾），否则规则/模型会误荐删它。
-            make("removal", rems, agg(lambda cid, up: self._removable(cid)))
-        trs = self._result_card_ids(
-            [t for t in (ps.get("cards_transformed") or [])
-             if not self._has_passive_prop(t.get("original_card") if isinstance(t, dict) else t)]
-        )
-        if trs:
-            make("transform", trs, agg(lambda cid, up: True))
+            make("removal", [(cid, None) for cid in rems], lambda cid, up: self._removable(cid))
+        transform_results = [
+            t for t in (ps.get("cards_transformed") or [])
+            if not self._has_passive_prop(t.get("original_card") if isinstance(t, dict) else t)
+        ]
+        tr_items: list[tuple[str, dict | None]] = []
+        for t in transform_results:
+            ids = self._result_card_ids([t])
+            if not ids:
+                continue
+            final_card = t.get("final_card") if isinstance(t, dict) else None
+            tr_items.append((ids[0], final_card))
+        if tr_items:
+            make("transform", tr_items, lambda cid, up: True)
         return out
 
     # ---- 状态推进 ----
@@ -420,21 +470,17 @@ class RunReconstructor:
             deck[(c["id"], int(c.get("current_upgrade_level") or 0))] += 1
         for c in ps.get("bought_colorless", []):
             deck[(c, 0)] += 1
-        # 遗物
-        for rc in ps.get("relic_choices", []):
-            if rc.get("was_picked"):
-                relics.append(rc["choice"])
-        for r in ps.get("bought_relics", []):
-            relics.append(r)
+        # 遗物：货架上的 was_picked 与 bought_relics 是同一次购买，不能相加（会重复记两件）。
+        picked_relics = [rc["choice"] for rc in ps.get("relic_choices", []) if rc.get("was_picked")]
+        for rid, n in _merge_gain_counts(picked_relics, ps.get("bought_relics", [])).items():
+            relics.extend([rid] * n)
         for r in ps.get("relics_removed", []):
             if r in relics:
                 relics.remove(r)
-        # 药水
-        for pc in ps.get("potion_choices", []):
-            if pc.get("was_picked"):
-                potions.append(pc["choice"])
-        for p in ps.get("bought_potions", []):
-            potions.append(p)
+        # 药水同理：商店货架选择与 bought_potions 是同一结果。
+        picked_potions = [pc["choice"] for pc in ps.get("potion_choices", []) if pc.get("was_picked")]
+        for pid, n in _merge_gain_counts(picked_potions, ps.get("bought_potions", [])).items():
+            potions.extend([pid] * n)
         for p in ps.get("potion_used", []):
             if p in potions:
                 potions.remove(p)
@@ -466,6 +512,8 @@ class RunReconstructor:
                 "potion_slots": self.potion_slots,
             }
             for d in self._decisions(ps, mt, deck):
+                deck_snapshot = d.pop("deck_snapshot", None)
+                dctx = dict(ctx, deck=deck_snapshot) if deck_snapshot is not None else ctx
                 rec = {
                     "floor": room["floor"],
                     "act": room["act"],
@@ -474,8 +522,11 @@ class RunReconstructor:
                     "node_model_id": room["mid"],
                     "candidates": d["candidates"],
                     "player_pick": d["pick"],
-                    "ctx": ctx,
+                    "ctx": dctx,
                 }
+                for key in ("sel_min", "sel_max", "sel_count"):
+                    if key in d:
+                        rec[key] = d[key]
                 if d.get("event_trail"):
                     rec["event_trail"] = d["event_trail"]
                 out.append(rec)

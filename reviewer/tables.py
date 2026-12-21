@@ -501,9 +501,10 @@ def build_decision_frame(point, st: StateToTables, vocab_hash, catalog_hash, ste
     if point["kind"] == "card_select":
         sub = point.get("sub")
         g[G.KIND_SUB] = int(_CARD_SELECT_SUB.get(sub, CardSelectSub.DECK_GENERIC))
-        g[G.SEL_MIN] = 1
-        g[G.SEL_MAX] = 1
-        g[G.SEL_COUNT] = 0
+        # 多选屏逐张回放：SEL_MAX=整屏要选的总数，SEL_COUNT=已经选了几张。
+        g[G.SEL_MIN] = int(point.get("sel_min", 1))
+        g[G.SEL_MAX] = int(point.get("sel_max", 1))
+        g[G.SEL_COUNT] = int(point.get("sel_count", 0))
         g[G.SEL_FLAGS] = int(SelFlag.CANCELABLE)
         g[G.PROMPT_KEY] = st._key_id("prompt_key", _CARD_SELECT_PROMPT.get(sub, ""))
     g[G.ASCENSION] = int(point.get("ascension", 0))

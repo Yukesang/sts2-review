@@ -25,6 +25,7 @@
 - **统计历史信息并支持局外复盘，不影响游戏体验**：只读取游戏保存的 `.run` 存档，事后离线分析，不注入游戏、不改变任何游戏行为。
 - **全版本历史覆盖**：从 v0.98.x 到 v0.115.x 的历史对局都能一并复盘（卡片 ID 跨版本稳定），换版本也不会丢老存档。
 - **六类决策全覆盖**：抓牌、事件、选遗物、选药水、休息站、商店都会评判（含开局选强化、商店买牌/买遗物/买药水/删牌）。
+- **事件资料更完整**：事件详情显示原文、类型、触发条件和机制说明，选项卡片直接显示效果；当前词表的 63 个普通事件已全部覆盖，10 个没有 INITIAL 页的先古/废弃事件不在这个流程里。
 - **每手胜率走势**：每一手都展示整局胜率曲线，标出这一手打完之后胜率落在哪、以及最终胜负。
 - **命令行中英双语**：控制台消息同时显示中文和英文；看板仍有独立语言切换。
 
@@ -81,4 +82,4 @@ data/         生成产物（gitignore）：runs.jsonl + reviews/ + meta.json + 
 - SpireNet 模型权重：见 [YuuLuo/spirenet](https://github.com/YuuLuo/spirenet)，运行时从 Releases 下载，**不入库**。
 - 中文卡名 / 事件译名（`vocab/fair-localization-zhs.json`）：版权归 Mega Crit Games，仅供学习研究使用。
 
-详见 [docs/PLAN.md](docs/PLAN.md)。
+开发文档：[ARCHITECTURE.md](docs/ARCHITECTURE.md)；事件资料维护请见 [EVENT_WORKFLOW.md](docs/EVENT_WORKFLOW.md)。

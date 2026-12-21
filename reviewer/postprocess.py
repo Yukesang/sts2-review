@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from . import config
@@ -26,6 +27,20 @@ def vars_of(ec):
         elif v.get("decimal_value"):
             out[k] = v["decimal_value"]
     return out
+
+
+def fill_vars(text: str, vars_: dict | None) -> str:
+    """把候选标题/标签里的 {Var} 或 {Var:format} 替换为运行时值。"""
+    if not text or not vars_:
+        return text
+
+    def repl(m):
+        name = m.group(1)
+        if name in vars_ and vars_[name] is not None:
+            return str(vars_[name])
+        return m.group(0)
+
+    return re.sub(r"\{([A-Za-z_][A-Za-z0-9_]*)(:[^}]*)?\}", repl, text)
 
 
 def run() -> int:
@@ -143,15 +158,15 @@ def run() -> int:
                     raw = rm.get("character_raw") or r["ctx"].get("character", "")
                     r["ctx"]["character"] = char_zh(raw)
                     r["ctx"]["character_en"] = char_en(raw)
-                    for c in r.get("candidates", []):
-                        cid = c.get("id", "")
-                        sec = c.get("section")
-                        c["label"] = label_zh(cid, sec)
-                        c["label_en"] = label_en(cid, sec)
                     ev = floors.get(r["floor"])
                     if ev:
                         r["event_vars"] = ev
                         n += 1
+                    for c in r.get("candidates", []):
+                        cid = c.get("id", "")
+                        sec = c.get("section")
+                        c["label"] = fill_vars(label_zh(cid, sec), ev)
+                        c["label_en"] = fill_vars(label_en(cid, sec), ev)
             f.write_text("\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in lines) + "\n", encoding="utf-8")
 
     # runs.jsonl 角色名

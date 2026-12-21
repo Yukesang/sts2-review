@@ -186,7 +186,8 @@
   #detail h2 { font-size: 20px; margin: 0 0 4px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
   #detail .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 16px; }
   .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  #detail .detail-head h2 { flex: 1; margin: 0; }
+  .detail-title { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; flex-wrap: wrap; }
+  #detail .detail-title h2 { flex: 0 1 auto; margin: 0; min-width: 0; }
   .nav-top { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
   .nav-top button { height: 28px; padding: 0 11px; font-size: 11.5px; }
 
@@ -228,6 +229,24 @@
   .cand .name { font-size: 14px; font-weight: 600; margin-top: 4px; letter-spacing: -.01em; }
   .cand .prob { font-size: 24px; font-weight: 700; margin-top: 4px; letter-spacing: -.02em; }
   .cand .dl { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .cand .edesc { font-size: 11.5px; color: var(--muted); margin-top: 7px; line-height: 1.45; max-width: 300px; }
+
+  button.ev-toggle-head {
+    height: 28px; padding: 0 12px; font-size: 11.5px; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+    background: rgba(0, 113, 227, .09); color: var(--accent); border: 1px solid rgba(0, 113, 227, .16); box-shadow: none;
+  }
+  button.ev-toggle-head:hover { background: rgba(0, 113, 227, .14); color: var(--accent); box-shadow: none; }
+
+  .event-info {
+    border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; margin: 10px 0 4px;
+    background: var(--panel2); font-size: 12.5px; line-height: 1.55;
+  }
+  .event-info .ev-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 7px; color: var(--muted); font-size: 11.5px; }
+  .event-info .ev-badge { background: rgba(0, 113, 227, .09); color: var(--accent); border-radius: var(--r-pill); padding: 2px 9px; font-weight: 600; }
+  .event-info .ev-link { color: var(--accent); text-decoration: none; margin-left: auto; }
+  .event-info .ev-desc { white-space: pre-wrap; }
+  .event-info .ev-notes { margin: 7px 0 0; padding-left: 18px; color: var(--muted); }
+  .event-info .ev-notes li { margin: 2px 0; }
 
   .nav { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
   .nav button { background: rgba(255, 255, 255, .9); color: var(--text); border: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
@@ -481,15 +500,16 @@ const I18N = {
     th_card:"卡牌", th_offers:"提供", th_ai:"AI 概率", th_me:"我抓", th_diff:"差",
     card_sub:"{n} 个抓牌决策 · {t} 张卡（提供 ≥ {m} 次）", showing_top:"仅显示前 {n}", few_samples:"·样本少", no_matching:"没有符合条件的数据",
     leg_ai:"AI 概率 = 置信加权平均模型概率（权重 = 首选−次选）", leg_me:"我抓 = 加权抓取率 + Beta 平滑（α=3 向角色均值收缩）", leg_diff:"差 = 我 − AI（百分点）",
-    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹", sub_toggle:"展开/收起子选择", sub_hint:"这是 #{seq} {kind} 的子选择", prev_disputed:"‹ 上一手 分歧/接近", next_disputed:"下一手 分歧/接近 ›", win:"胜利", lose:"失败", wcurve_txt:"当前 {a}% → 打完 {b}% ({d}pp)", wcurve_txt_end:"当前 {a}% → 最终 {w}",
+    multi_hint:"单击只看该角色 · Shift/⌘ 单击多选", sys_pick_error:"系统不允许选该文件夹（常见于 ~/Library）。请改用：把 data 文件夹直接拖到页面。", skip:"跳过", upgraded:"已升级", sub_upgrade:"强化", sub_removal:"移除", sub_transform:"变换", rule_tag:"规则基准", cls_curse:"诅咒", cls_strike:"初始打击", cls_defend:"初始防御", cls_other:"其他", shop_hint:"多步流程（商店）：按进店时的单帧偏好排序评估，未推演买多件后的金币/货架变化。", event_pages_hint:"多页事件：仅评估第一屏的选择，未逐页推演。", event_trail:"事件轨迹", event_stage:"事件类型", event_conditions:"触发条件", event_wiki:"查看 wiki", event_details:"查看事件详情", sub_toggle:"展开/收起子选择", sub_hint:"这是 #{seq} {kind} 的子选择", prev_disputed:"‹ 上一手 分歧/接近", next_disputed:"下一手 分歧/接近 ›", win:"胜利", lose:"失败", wcurve_txt:"当前 {a}% → 打完 {b}% ({d}pp)", wcurve_txt_end:"当前 {a}% → 最终 {w}",
     limits_btn:"查看已知不足与限制", limits_title:"已知不足与限制", limits_close:"关闭",
     limits_intro:"这个看板是对游戏内 SpireAdvisor 决策的离线复盘，不是逐字节复刻；以下限制会影响部分结果，请当作参考而非定论。",
     limits_items:[
       {t:"离线输入是近似：", d:"只重建 .run 历史里能还原的局外状态。地图、战斗状态、事件动态 VARS 以及 FORECAST/CALC/PUB_V2 等 trailer 为空，因此不评战斗和路线。"},
       {t:"删牌规则基准 ≠ 实时策略：", d:"当前 6 个权重为 rules_mode=free，服务端不强制删牌规则，游戏内 mod 取的是模型 policy 最高项；看板里的「规则基准」只是单独展示的参考。"},
-      {t:"卡牌/选牌输入仍有缺口：", d:"cards_enchanted 尚未回放，遗物对费用的修正未应用；同一屏多选（删/强化多张）仍被拆成多个单选；PROMPT_SOURCE、ROOM_TYPE、PUB_V2 等仍为空。"},
+      {t:"卡牌/选牌输入仍有缺口：", d:"cards_enchanted 尚未回放（自助指南、共生体、蓝宝石种子、木雕、人形洞穴之地、遗忘之墓、永恒之石等的附魔选牌），遗物对费用的修正未应用；同一屏多选会拆成多手顺序展示（SEL_MAX/SEL_COUNT 已回填，牌组会随上一手更新）；PROMPT_SOURCE、ROOM_TYPE、PUB_V2 等仍为空。"},
       {t:"多步流程只看单帧：", d:"商店按进店时的单帧评估，不推演买多件后的金币/货架变化；多页事件只评估第一屏；商店卡牌/药水价格按稀有度近似。"},
-      {t:"部分事件机制是特例近似：", d:"例如 PaelsTooth 的吃牌返还升级不按永久删牌规则；滑脚木桥的随机移除等通过 event_quirks 按无选牌屏处理。"},
+      {t:"部分事件机制是特例近似：", d:"例如 PaelsTooth 的吃牌返还升级不按永久删牌规则；滑脚木桥的随机移除等通过 event_quirks 按无选牌屏处理。镜中倒影、真理石板、战痕累累的训练假人、无尽传送带、熔合者、战史学家 付袭、灵魂嫁接者 等自动/随机改牌仍可能被当成选牌屏，需要逐个事件归类；茂密的植被「休息」后会进入战斗，战斗内的卡牌变更也可能被当成选牌屏。"},
+      {t:"事件资料覆盖：", d:"事件正文与选项效果来自游戏本地化；类型/触发条件/补充说明已覆盖当前 v0.115 词表的全部 63 个普通事件，10 个没有 INITIAL 页的先古/废弃事件不在展示层流程内。蘑菇饥渴的选项效果本地化缺失，已用 wiki/Codex 补进机制说明；已删除事件没有 wiki/Codex 页面。自助指南的可用阅读/离开候选、药水的未来？的多药水候选、以及依赖金币/牌组状态的锁定选项，仍按存档结果近似重建。色彩哲学家每次只随机出现 3 个颜色选项，螺旋漩涡的「Reach In」与色彩哲学家的「平等」是未实装/锁定选项，但候选扩展仍会列出本地化中的全部非 LOCKED 选项。"},
       {t:"数据来源：", d:"只读取本地游戏历史 .run 存档，不注入、不修改存档，也不会上传；页面数据全部内嵌，可离线分享。"}
     ],
     limits_foot:"模型与词表固定为项目自带版本（当前 v0.115.0）；没有记录在 .run 里的选择或状态无法复盘。"
@@ -511,15 +531,16 @@ const I18N = {
     th_card:"Card", th_offers:"Offers", th_ai:"AI prob", th_me:"Me", th_diff:"Diff",
     card_sub:"{n} pick decisions · {t} cards (offers ≥ {m})", showing_top:"showing top {n}", few_samples:"·few samples", no_matching:"No matching data",
     leg_ai:"AI prob = confidence-weighted mean model prob (weight = top−2nd)", leg_me:"Me = weighted pick rate + Beta smoothing (α=3 toward char mean)", leg_diff:"Diff = me − AI (pp)",
-    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail", sub_toggle:"Expand/collapse sub-choices", sub_hint:"Sub-choice of #{seq} {kind}", prev_disputed:"‹ Prev miss/close", next_disputed:"Next miss/close ›", win:"Victory", lose:"Defeat", wcurve_txt:"now {a}% → after {b}% ({d}pp)", wcurve_txt_end:"now {a}% → final {w}",
+    multi_hint:"click to isolate · Shift/⌘ multi-select", sys_pick_error:"Folder not allowed (common in ~/Library). Drop the data folder onto the page instead.", skip:"Skip", upgraded:"Upgraded", sub_upgrade:"Upgrade", sub_removal:"Remove", sub_transform:"Transform", rule_tag:"Rule", cls_curse:"Curse", cls_strike:"Starter Strike", cls_defend:"Starter Defend", cls_other:"Other", shop_hint:"Multi-step (shop): scored by the single-frame preference at entry; post-purchase gold/stock changes are not simulated.", event_pages_hint:"Multi-page event: only the first screen is scored; later pages are not simulated.", event_trail:"Event trail", event_stage:"Event type", event_conditions:"Trigger", event_wiki:"View wiki", event_details:"View event details", sub_toggle:"Expand/collapse sub-choices", sub_hint:"Sub-choice of #{seq} {kind}", prev_disputed:"‹ Prev miss/close", next_disputed:"Next miss/close ›", win:"Victory", lose:"Defeat", wcurve_txt:"now {a}% → after {b}% ({d}pp)", wcurve_txt_end:"now {a}% → final {w}",
     limits_btn:"Known limitations", limits_title:"Known limitations", limits_close:"Close",
     limits_intro:"This dashboard is an offline reconstruction of in-game SpireAdvisor decisions, not a byte-for-byte replica. These limitations can affect some results; treat them as reference, not ground truth.",
     limits_items:[
       {t:"Offline input is approximate:", d:"Only the out-of-game state recoverable from .run saves is rebuilt. Map, combat state, event VARS and trailers such as FORECAST/CALC/PUB_V2 are empty, so combat and route decisions are not reviewed."},
       {t:"Removal rule is a baseline, not live policy:", d:"The installed checkpoints use rules_mode=free. The server does not mask the removal screen to the rule row, and the in-game mod takes the top policy action. The Rule tag here is a separate reference."},
-      {t:"Card and card-select input still has gaps:", d:"cards_enchanted is not replayed and relic cost modifiers are not applied. Multi-select screens (remove/upgrade several cards) are still split into separate single-pick decisions. PROMPT_SOURCE, ROOM_TYPE and PUB_V2 are empty."},
+      {t:"Card and card-select input still has gaps:", d:"cards_enchanted is not replayed (enchant picks from Self-Help Book, Symbiote, Sapphire Seed, Wood Carvings, Field of Man-Sized Holes, Grave of the Forgotten, Stone of All Time, etc.), and relic cost modifiers are not applied. Multi-select screens are shown as several ordered picks (SEL_MAX/SEL_COUNT are filled and the deck reflects each pick). PROMPT_SOURCE, ROOM_TYPE and PUB_V2 are empty."},
       {t:"Multi-step flows are single-frame:", d:"Shops are scored at entry without simulating later gold/stock changes; multi-page events only score the first screen; card/potion shop prices are rarity approximations."},
-      {t:"Some event mechanics use heuristics:", d:"For example, PaelsTooth card-eating upgrade returns do not use the permanent-removal rule, and Slippery Bridge random removals are handled as prompts with no card screen."},
+      {t:"Some event mechanics use heuristics:", d:"For example, PaelsTooth card-eating upgrade returns do not use the permanent-removal rule, and Slippery Bridge random removals are handled as prompts with no card screen. Random or automatic card changes from Reflections, Tablet of Truth, Battleworn Dummy, Endless Conveyor, Amalgamator, War Historian Repy, Spirit Grafter, etc. can still be shown as card-select prompts and need per-event classification; Dense Vegetation's Rest starts a combat, whose card changes can also be mistaken for card-select prompts."},
+      {t:"Event coverage:", d:"Event text and option effects come from game localization. Type, trigger and extra notes now cover all 63 regular events in the current v0.115 vocabulary; the 10 ancient/deprecated events without an INITIAL page are outside this display flow. Hungry for Mushrooms has no localized option effects, so its effects were added to the mechanics notes from the wiki/Codex; Deprecated Event has no wiki/Codex page. Self-Help Book's available read/leave options, The Future of Potions?'s multiple potion options, and options locked by current gold/deck state are still approximated from the recorded result. Colorful Philosophers randomly offers only 3 color options per visit, and Spiraling Whirlpool's \"Reach In\" and Colorful Philosophers' \"Equality\" are unimplemented/locked options, yet the candidate expansion still lists every non-LOCKED option in the localization."},
       {t:"Data source:", d:"Only local .run game history is read. Saves are never modified and nothing is uploaded; the report embeds all data for offline sharing."}
     ],
     limits_foot:"The model and vocabulary are pinned to the bundled version (currently v0.115.0). Picks or states not recorded in the .run save cannot be reviewed."
@@ -859,18 +880,65 @@ function _label(raw) {
   const name = !m ? _identOf(base) : (typeof m === "string" ? m : (pick(m.name, m.name_en) || _identOf(base)));
   return name + plus;
 }
-function _eventLabel(raw) {
+function _eventIdOf(d) {
+  const node = d && d.node_model_id ? String(d.node_model_id) : "";
+  if (node.startsWith("EVENT.")) return node.slice(6);
+  for (const c of (d && d.candidates) || []) {
+    const m = String(c.id || "").match(/^([A-Z0-9_]+)\.pages\./);
+    if (m) return m[1];
+  }
+  return null;
+}
+function _eventInfoOf(d) {
+  if (!d || d.decision_kind !== "event" || !META || !META.events) return null;
+  const id = _eventIdOf(d);
+  return id ? (META.events[id] || null) : null;
+}
+function _eventOptionInfo(id) {
+  if (!id || !META || !META.event_options) return null;
+  const base = id.endsWith(".title") ? id.slice(0, -6) : id;
+  return META.event_options[base] || null;
+}
+function _eventDefaults(info) {
+  const out = {};
+  if (!info || !info.default_vars) return out;
+  for (const k in info.default_vars) {
+    const v = info.default_vars[k];
+    out[k] = (v && typeof v === "object") ? (v[LANG] ?? v.zh ?? v.en) : v;
+  }
+  return out;
+}
+function _htmlEsc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function _eventLabel(raw, vars) {
   if (!raw) return raw;
   const base = raw.endsWith(".title") ? raw.slice(0, -6) : raw;
   const m = META && META.event_options ? META.event_options[base] : null;
-  return m ? (pick(m.name, m.name_en) || raw) : raw;
+  const name = m ? (pick(m.name, m.name_en) || raw) : raw;
+  return _fillVars(name, vars || {});
 }
 function _fillVars(text, vars) {
   if (!text) return "";
-  return text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)(:[^}]*)?\}/g, (m, name) => {
-    if (vars && vars[name] != null) return String(vars[name]);
-    return "…";
+  const out = text.replace(/\{([A-Za-z_][A-Za-z0-9_]*)(?::([^}]*))?\}/g, (m, name, spec) => {
+    if (!vars || vars[name] == null) return "…";
+    const v = vars[name];
+    if (spec) {
+      // {Var:plural:one|many}
+      if (spec.startsWith("plural:")) {
+        const parts = spec.slice(7).split("|");
+        return String(Number(v) === 1 ? parts[0] : (parts[1] ?? parts[0]));
+      }
+      // {Var:trueText|falseText}（如 IsMultiplayer）
+      if (spec.includes("|")) {
+        const parts = spec.split("|");
+        return v ? parts[0] : (parts[1] ?? "");
+      }
+    }
+    return String(v);
   });
+  // 运行时值里也可能带 [gold]…[/gold] 等富文本标记，展示时统一去掉。
+  return out.replace(/\[[^\]]*\]/g, "");
 }
 function _ttInfo(id) {
   if (!id || !META) return null;
@@ -939,12 +1007,21 @@ function winCurve(r, idx, d) {
   return `<div class="wc-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${g}</svg><div class="wc-scale"><span class="t100">100</span><span class="t50">50</span><span class="t0">0</span></div></div><span class="wc-txt">${txt}</span>`;
 }
 
+function toggleEventDetails() {
+  const panel = document.getElementById("event-info-panel");
+  const btn = document.getElementById("event-details-btn");
+  if (!panel) return;
+  panel.hidden = !panel.hidden;
+  if (btn) btn.setAttribute("aria-expanded", panel.hidden ? "false" : "true");
+}
+
 function showDecision(idx) {
   currentIdx = idx;
   renderDecisions();
   const r = getRun(currentRunId);
   const d = r.decisions[idx];
-  currentVars = d.event_vars || {};
+  const eventInfo = _eventInfoOf(d);
+  currentVars = Object.assign({}, _eventDefaults(eventInfo), d.event_vars || {});
   const th = parseFloat($("#threshold").value) || 1.0;
   const v = verdict(d, th);
   const [vtxt, vcls] = VERDICT()[v];
@@ -958,9 +1035,13 @@ function showDecision(idx) {
     const ruleTag = isRule ? `<span class="tag rule">${t("rule_tag")}</span>` : "";
     const cid = _ttInfo(c.id) ? ` data-tt="${String(c.id).replace(/"/g,'&quot;')}"` : "";
     const rcBadge = c.removal_class ? `<span class="rc">${t("cls_"+c.removal_class)}${c.removal_rating!=null && c.removal_rating>=0 ? " · "+c.removal_rating : ""}</span>` : "";
+    const cname = _fillVars(pick(c.label, c.label_en), currentVars);
+    const evOpt = d.decision_kind === "event" ? _eventOptionInfo(c.id) : null;
+    const evDesc = evOpt ? _fillVars(pick(evOpt.desc, evOpt.desc_en), currentVars) : "";
     return `<div class="cand ${isAI?'ai':''} ${isPl?'player':''} ${isRule?'rule':''}"${cid}>
       ${tag ? `<span class="tag">${tag}</span>` : ""}${ruleTag}
-      <div class="name">${pick(c.label, c.label_en)}${rcBadge}</div>
+      <div class="name">${cname}${rcBadge}</div>
+      ${evDesc ? `<div class="edesc">${_htmlEsc(evDesc)}</div>` : ""}
       <div class="prob">${(c.prob*100).toFixed(1)}%</div>
       <div class="dl">Δ${c.delta_logit.toFixed(2)} · ${t("rel_best")} ${(Math.exp(c.delta_logit)*100).toFixed(1)}%</div>
     </div>`;
@@ -973,7 +1054,7 @@ function showDecision(idx) {
   const labelOf = (id) => {
     if (id == null) return "—";
     const c = (d.candidates || []).find(x => x.id === id);
-    return c ? pick(c.label, c.label_en) : _label(id);
+    return c ? _fillVars(pick(c.label, c.label_en), currentVars) : _label(id);
   };
   const playerLabel = Array.isArray(d.player_pick_id)
     ? (d.player_pick_id.length ? d.player_pick_id.map(labelOf).join("、") : t("none"))
@@ -992,11 +1073,33 @@ function showDecision(idx) {
   if (d.decision_kind === "shop") {
     multiHint = `<div class="multistep">${t("shop_hint")}</div>`;
   } else if (d.decision_kind === "event" && (d.event_trail || []).length > 1) {
-    const steps = (d.event_trail || []).map((k, i) => `<span class="step">${i + 1}. ${_eventLabel(k)}</span>`).join(" → ");
+    const steps = (d.event_trail || []).map((k, i) => `<span class="step">${i + 1}. ${_eventLabel(k, currentVars)}</span>`).join(" → ");
     multiHint = `<div class="multistep">${t("event_pages_hint")}<div class="trail">${t("event_trail")}: ${steps}</div></div>`;
   } else if (d.decision_kind === "card_select" && d._parent_seq != null) {
     const parent = r.decisions.find(x => x.seq === d._parent_seq);
     if (parent) multiHint = `<div class="multistep">${t("sub_hint", {seq: parent.seq, kind: kindName(parent)})}</div>`;
+  }
+
+  let eventHtml = "";
+  if (eventInfo) {
+    const desc = _fillVars(pick(eventInfo.desc, eventInfo.desc_en), currentVars);
+    const stage = pick(eventInfo.stage, eventInfo.stage_en);
+    const cond = pick(eventInfo.conditions, eventInfo.conditions_en);
+    const notes = (LANG === "en" ? eventInfo.notes_en : eventInfo.notes) || [];
+    const metaBits = [];
+    if (stage) metaBits.push(`<span class="ev-badge">${_htmlEsc(stage)}</span>`);
+    if (cond) metaBits.push(`<span>${t("event_conditions")}: ${_htmlEsc(cond)}</span>`);
+    if (eventInfo.wiki) metaBits.push(`<a class="ev-link" href="${_htmlEsc(eventInfo.wiki)}" target="_blank" rel="noopener">${t("event_wiki")} ↗</a>`);
+    const notesHtml = notes.length
+      ? `<ul class="ev-notes">${notes.map(n => `<li>${_htmlEsc(_fillVars(n, currentVars))}</li>`).join("")}</ul>`
+      : "";
+    if (desc || metaBits.length || notesHtml) {
+      eventHtml = `<div class="event-info" id="event-info-panel" hidden>
+        ${metaBits.length ? `<div class="ev-meta">${metaBits.join("")}</div>` : ""}
+        ${desc ? `<div class="ev-desc">${_htmlEsc(desc)}</div>` : ""}
+        ${notesHtml}
+      </div>`;
+    }
   }
 
   const prevDisp = findDisputedNeighbor(idx, -1);
@@ -1004,7 +1107,10 @@ function showDecision(idx) {
   const winCurveHtml = winCurve(r, idx, d);
   $("#detail").innerHTML = `
     <div class="detail-head">
-      <h2>#${d.seq} · ${kindName(d)}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
+      <div class="detail-title">
+        <h2>#${d.seq} · ${kindName(d)}${d.node_model_id ? " · " + _label(d.node_model_id) : ""}</h2>
+        ${eventHtml ? `<button id="event-details-btn" class="ev-toggle-head" type="button" onclick="toggleEventDetails()" aria-controls="event-info-panel" aria-expanded="false">${t("event_details")}</button>` : ""}
+      </div>
       <div class="nav-top">
         <button class="ghost" ${idx===0?'disabled':''} onclick="showDecision(${idx-1})">${t("prev")}</button>
         <button class="ghost" ${prevDisp < 0 ? "disabled" : ""} onclick="showDecision(${prevDisp})">${t("prev_disputed")}</button>
@@ -1016,6 +1122,7 @@ function showDecision(idx) {
     <div class="wincurve">${winCurveHtml}</div>
     <div class="verdict ${vcls}">${verdictHtml}</div>
     ${multiHint}
+    ${eventHtml}
     <div class="cards">${candHtml}</div>
     <div class="ctx">
       <h3>${t("state")}</h3>
