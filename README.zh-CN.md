@@ -31,7 +31,7 @@
 ## 安装（一次）
 
 1. 安装《杀戮尖塔2》和 [SpireAdvisor](https://github.com/YuuLuo/spire-advisor)（它会自动搭好 Python + torch）。
-2. 双击 `install.command`（macOS）/ `install.bat`（Windows）—— **自动下载缺失的模型权重**（从 [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases)，6 个约 496MB，缺几个下几个）。
+2. 双击 `install.command`（macOS）/ `install.bat`（Windows；`scripts\` 下也有同名文件）—— **自动下载缺失的模型权重**（从 [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases)，6 个约 496MB，缺几个下几个）。如果找不到 `.pt`，会弹菜单让你选择：拖入文件夹，或自动下载。
 
 > 也可直接双击 `review.command`，首次运行发现缺权重时会自动下载。
 > 若网络访问 GitHub 需代理，会复用 git 的 `http.proxy` 配置（或 `https_proxy` 环境变量）。
@@ -41,7 +41,7 @@
 ## 使用（每次）
 
 - macOS：双击 `review.command`
-- Windows：双击 `scripts\review.bat`
+- Windows：双击 `review.bat`（或 `scripts\review.bat`）
 
 或命令行：
 

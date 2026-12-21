@@ -10,6 +10,6 @@ switch ($Key) {
         Write-Host "  [缺失] 权重下载失败。请手动从 https://github.com/YuuLuo/spirenet/releases 下载 .pt 放入模型目录。"
     }
     'ready' {
-        Write-Host "  准备就绪。双击 scripts\review.bat 开始复盘。"
+        Write-Host "  准备就绪。双击 review.bat（或 scripts\review.bat）开始复盘。"
     }
 }

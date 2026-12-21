@@ -219,7 +219,14 @@ def _mod_install_dirs() -> list[Path]:
 
 def _mod_config_paths() -> list[Path]:
     """SpireAdvisor 可能的配置文件位置：Workshop 数据目录 + 本地 mods 安装目录。"""
-    paths = [_spireadvisor_data_dir() / "SpireAdvisor.config.json"]
+    home = Path.home()
+    paths = [
+        _spireadvisor_data_dir() / "SpireAdvisor.config.json",
+        home / ".spireadvisor" / "SpireAdvisor.config.json",
+    ]
+    if sys.platform == "win32":
+        appdata = Path(os.environ.get("APPDATA") or (home / "AppData" / "Roaming"))
+        paths.append(appdata / "SpireAdvisor" / "SpireAdvisor.config.json")
     paths += [d / "SpireAdvisor.config.json" for d in _mod_install_dirs()]
     out: list[Path] = []
     seen: set[str] = set()
@@ -228,6 +235,50 @@ def _mod_config_paths() -> list[Path]:
         if key not in seen:
             seen.add(key)
             out.append(p)
+    return out
+
+
+def weights_candidates() -> list[Path]:
+    """可能存放 .pt 的目录（按优先级/常见程度），用于探测和给用户排查提示。
+
+    Windows 上 SpireAdvisor 的模型目录是 %LOCALAPPDATA%\\SpireAdvisor\\models，
+    但很多教程/旧版本把权重放在 %USERPROFILE%\\.spireadvisor\\models 或 mod 的
+    models 目录。这里全部覆盖，避免「明明有 .pt 却读不到」。
+    """
+    home = Path.home()
+    out: list[Path] = []
+
+    def add(p: Path) -> None:
+        p = Path(p)
+        try:
+            key = str(p.resolve())
+        except OSError:
+            key = str(p)
+        if key not in seen:
+            seen.add(key)
+            out.append(p)
+
+    seen: set[str] = set()
+    add(_default_weights_dir())
+    add(home / ".spireadvisor" / "models")
+    if sys.platform == "win32":
+        local = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+        appdata = Path(os.environ.get("APPDATA") or (home / "AppData" / "Roaming"))
+        add(local / "SpireAdvisor" / "models")
+        add(appdata / "SpireAdvisor" / "models")
+    for mod_dir in _mod_install_dirs():
+        add(mod_dir / "models")
+    for lib in _steam_libraries():
+        root = lib / "steamapps" / "workshop" / "content" / "2868840"
+        try:
+            items = list(root.iterdir()) if root.is_dir() else []
+        except OSError:
+            items = []
+        for item in items:
+            if not item.is_dir():
+                continue
+            add(item / "models")
+            add(item / "SpireAdvisor" / "models")
     return out
 
 
@@ -309,28 +360,31 @@ def weights_dir() -> Path:
     """模型权重目录。
 
     优先级：STS2_MODELS_DIR 环境变量 > 用户拖入并记住的目录
-    > SpireAdvisor.config.json 的 models_dir
-    > 含 .pt 的候选目录（默认数据目录、本地 mods/SpireAdvisor/models）
+    > SpireAdvisor.config.json 的 models_dir（且确实含 .pt）
+    > 含 .pt 的候选目录（默认数据目录、~/.spireadvisor/models、
+      %LOCALAPPDATA%/SpireAdvisor/models、本地 mods / Workshop 的 models）
     > 默认数据目录。
     """
     env = os.environ.get("STS2_MODELS_DIR")
     if env:
         return Path(env)
     saved = saved_weights_dir()
-    if saved is not None:
+    if saved is not None and any(saved.glob("*.pt")):
         return saved
     configured = _config_weights_dir()
-    if configured is not None:
+    if configured is not None and any(configured.glob("*.pt")):
         return configured
-    candidates = [_default_weights_dir()]
-    for mod_dir in _mod_install_dirs():
-        candidates.append(mod_dir / "models")
-    for d in candidates:
+    for d in weights_candidates():
         try:
             if d.is_dir() and any(d.glob("*.pt")):
                 return d
         except OSError:
             continue
+    # 没有现成的 .pt 时，仍优先用用户选中/配置的目录作为下载目标
+    if saved is not None:
+        return saved
+    if configured is not None:
+        return configured
     return _default_weights_dir()
 
 

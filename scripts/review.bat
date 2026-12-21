@@ -1,8 +1,28 @@
 @echo off
 rem One-click review: find SpireAdvisor Python and run review.py
 setlocal
-set "ROOT=%~dp0.."
+set "HERE=%~dp0"
+set "ROOT=%HERE%.."
+if not exist "%ROOT%\review.py" (
+  if exist "%HERE%review.py" (
+    set "ROOT=%HERE%"
+  ) else (
+    echo   [ERROR] review.py not found.
+    echo           Extract the complete release zip and run scripts\review.bat from inside it.
+    pause
+    exit /b 1
+  )
+)
+for %%I in ("%ROOT%") do set "ROOT=%%~fI"
 cd /d "%ROOT%"
+if not exist "%ROOT%\reviewer\pipeline.py" (
+  echo   [ERROR] reviewer folder not found: "%ROOT%\reviewer"
+  echo           Please extract the complete release zip and try again.
+  pause
+  exit /b 1
+)
+set "PYTHONPATH=%ROOT%;%PYTHONPATH%"
+set "PYTHONUTF8=1"
 
 set "PY="
 if defined STS2_PYTHON (

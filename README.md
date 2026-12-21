@@ -31,7 +31,7 @@ Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick
 ## Install (once)
 
 1. Install *Slay the Spire 2* and [SpireAdvisor](https://github.com/YuuLuo/spire-advisor) (it sets up Python + torch for you).
-2. Double-click `install.command` (macOS) / `install.bat` (Windows) — **auto-downloads missing model weights** (from [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases), 6 files ~496 MB, only downloads what's missing).
+2. Double-click `install.command` (macOS) / `install.bat` (Windows; the same files are also under `scripts\`) — **auto-downloads missing model weights** (from [YuuLuo/spirenet/releases](https://github.com/YuuLuo/spirenet/releases), 6 files ~496 MB, only downloads what's missing). If no `.pt` file is found it offers a menu: drag a folder in, or auto-download.
 
 > You can also just double-click `review.command`; missing weights are downloaded on the first run.
 > If accessing GitHub requires a proxy, it reuses git's `http.proxy` (or the `https_proxy` env var).
@@ -41,7 +41,7 @@ Use [SpireNet](https://github.com/YuuLuo/spirenet) AI to judge every **card pick
 ## Usage (every time)
 
 - macOS: double-click `review.command`
-- Windows: double-click `scripts\review.bat`
+- Windows: double-click `review.bat` (or `scripts\review.bat`)
 
 Or from the command line:
 

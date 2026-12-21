@@ -91,6 +91,9 @@ def prompt_models_dir() -> Path | None:
         return None
     print()
     print(t("[权重] 未找到 .pt 模型文件。", "[Weights] No .pt model files found."))
+    print(t("       已检查这些目录（有 .pt 可直接拖入）：", "       Checked these folders (drag one containing .pt files):"))
+    for d in config.weights_candidates():
+        print("         -", d)
     while True:
         print(t("       1. 拖入含 .pt 的文件夹（或 .pt 文件）",
                 "       1. Drag a folder containing .pt files (or a .pt file) into this window"))
